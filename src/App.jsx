@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, AudioLines, Bot, Command, Cpu, Mic, MicOff, Send, ShieldCheck, Sparkles, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
+import { Activity, AudioLines, Bot, Command, Cpu, Mic, MicOff, Send, ShieldCheck, Sparkles, Volume2, Wifi } from 'lucide-react';
 
 const welcome = {
   role: 'assistant',
-  text: 'Dobrý den. Jsem J.A.R.V.I.S., váš osobní asistent. Základní rozhraní je připraveno. Pro skutečné odpovědi umělé inteligence bude potřeba bezpečně připojit AI službu.'
+  text: 'Dobrý den. Jsem J.A.R.V.I.S., váš osobní asistent. Základní rozhraní je připraveno. Napište mi zprávu nebo použijte mikrofon. Pro živé odpovědi musí být aplikace nasazena a musí mít bezpečně nastavený OpenAI API klíč.'
 };
 
 export default function App() {
@@ -11,12 +11,13 @@ export default function App() {
   const [draft, setDraft] = useState('');
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState('Rozhraní připraveno');
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const recognition = useRef(null);
   const endRef = useRef(null);
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, loading]);
 
   function speak(text) {
     if (!voiceEnabled || !('speechSynthesis' in window)) return;
@@ -24,24 +25,49 @@ export default function App() {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'cs-CZ';
     const voices = window.speechSynthesis.getVoices();
-    const czech = voices.find(v => v.lang?.toLowerCase().startsWith('cs'));
-    if (czech) utterance.voice = czech;
+    const czechVoices = voices.filter(v => v.lang?.toLowerCase().startsWith('cs'));
+    const maleHint = /male|muž|david|jakub|pavel|michal/i;
+    const preferred = czechVoices.find(v => maleHint.test(v.name));
+    if (preferred) utterance.voice = preferred;
+    else if (czechVoices[0]) utterance.voice = czechVoices[0];
     utterance.onstart = () => setSpeaking(true);
     utterance.onend = () => setSpeaking(false);
     utterance.onerror = () => setSpeaking(false);
     window.speechSynthesis.speak(utterance);
   }
 
-  function sendMessage(value = draft) {
+  async function sendMessage(value = draft) {
     const text = value.trim();
-    if (!text) return;
-    setMessages(prev => [...prev, { role: 'user', text }]);
+    if (!text || loading) return;
+    const nextMessages = [...messages, { role: 'user', text }];
+    setMessages(nextMessages);
     setDraft('');
-    const answer = 'Tuto zprávu jsem přijal. Zatím běží základní verze rozhraní bez připojeného AI serveru. V dalším kroku připojíme bezpečný AI backend, aby Jarvis mohl skutečně odpovídat, vyhledávat a pracovat s úkoly.';
-    setTimeout(() => {
+    setLoading(true);
+    setStatus('Jarvis přemýšlí…');
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: nextMessages
+            .filter(m => m.role === 'user' || m.role === 'assistant')
+            .slice(-20)
+            .map(({ role, text }) => ({ role, text }))
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Požadavek se nepodařilo dokončit.');
+      const answer = data.reply || 'Omlouvám se, nedostal jsem textovou odpověď.';
       setMessages(prev => [...prev, { role: 'assistant', text: answer }]);
+      setStatus('AI asistent připraven');
       speak(answer);
-    }, 350);
+    } catch (error) {
+      const message = error.message || 'Došlo k chybě spojení.';
+      setMessages(prev => [...prev, { role: 'assistant', text: message }]);
+      setStatus('AI služba vyžaduje nastavení');
+    } finally {
+      setLoading(false);
+    }
   }
 
   function startListening() {
@@ -63,20 +89,19 @@ export default function App() {
     rec.onstart = () => { setListening(true); setStatus('Poslouchám…'); };
     rec.onresult = event => {
       const phrase = event.results?.[0]?.[0]?.transcript || '';
-      setDraft(phrase);
       setStatus('Hlasový příkaz rozpoznán');
       sendMessage(phrase);
     };
     rec.onerror = () => { setStatus('Mikrofon není dostupný nebo nebyl povolen'); setListening(false); };
     rec.onend = () => setListening(false);
-    rec.start();
+    try { rec.start(); } catch { setListening(false); setStatus('Mikrofon se nepodařilo spustit'); }
   }
 
   return (
     <main className="shell">
       <header className="topbar">
         <div className="brand"><div className="brand-mark"><AudioLines size={22}/></div><div><div className="brand-name">J.A.R.V.I.S.</div><div className="brand-sub">PERSONAL INTELLIGENCE SYSTEM</div></div></div>
-        <div className="top-status"><span className="pulse-dot"/><span>SYSTÉM ONLINE</span><span className="divider"/> <span className="device-label">WEB INTERFACE 0.1</span></div>
+        <div className="top-status"><span className="pulse-dot"/><span>SYSTÉM ONLINE</span><span className="divider"/> <span className="device-label">WEB INTERFACE 0.2</span></div>
       </header>
 
       <section className="dashboard">
@@ -85,13 +110,13 @@ export default function App() {
           <div className="orb-wrap">
             <div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit orbit-three"/>
             <div className={'core ' + (listening ? 'listening' : speaking ? 'speaking' : '')}><AudioLines size={54} strokeWidth={1.2}/></div>
-            <div className="orb-caption">{listening ? 'NASLOUCHÁM' : speaking ? 'MLUVÍM' : 'JARVIS'}</div>
+            <div className="orb-caption">{listening ? 'NASLOUCHÁM' : speaking ? 'MLUVÍM' : loading ? 'PŘEMÝŠLÍM' : 'JARVIS'}</div>
           </div>
           <div className="system-card">
             <div className="card-title">STAV SYSTÉMU</div>
             <div className="metric"><span><Activity size={15}/> Rozhraní</span><b className="good">AKTIVNÍ</b></div>
-            <div className="metric"><span><Cpu size={15}/> AI připojení</span><b className="pending">NEPŘIPOJENO</b></div>
-            <div className="metric"><span><ShieldCheck size={15}/> Bezpečnost</span><b className="good">ZÁKLADNÍ</b></div>
+            <div className="metric"><span><Cpu size={15}/> AI připojení</span><b className={status === 'AI asistent připraven' ? 'good' : 'pending'}>{status === 'AI asistent připraven' ? 'PŘIPRAVENO' : 'VYŽADUJE NASTAVENÍ'}</b></div>
+            <div className="metric"><span><ShieldCheck size={15}/> Klíč API</span><b className="good">NA SERVERU</b></div>
             <div className="metric"><span><Wifi size={15}/> Síť</span><b className="good">PŘIPRAVENA</b></div>
           </div>
           <div className="voice-row">
@@ -104,17 +129,18 @@ export default function App() {
           <div className="chat-heading"><div><div className="eyebrow"><Sparkles size={14}/> OSOBNÍ ASISTENT</div><h1>Dobrý den.</h1><p>Jsem připraven přijímat vaše pokyny.</p></div><div className="chat-avatar"><Bot size={25}/></div></div>
           <div className="messages">
             {messages.map((m, i) => <div className={'message ' + m.role} key={i}><div className="message-icon">{m.role === 'assistant' ? <Bot size={17}/> : 'JM'}</div><div className="bubble"><div className="message-author">{m.role === 'assistant' ? 'J.A.R.V.I.S.' : 'VY'}</div><p>{m.text}</p></div></div>)}
+            {loading && <div className="message assistant"><div className="message-icon"><Bot size={17}/></div><div className="bubble"><div className="message-author">J.A.R.V.I.S.</div><p>Pracuji na odpovědi…</p></div></div>}
             <div ref={endRef}/>
           </div>
           <div className="composer">
             <button className={'mic-button ' + (listening ? 'active' : '')} onClick={startListening} title="Hlasový příkaz">{listening ? <MicOff/> : <Mic/>}</button>
-            <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendMessage()} placeholder="Napište zprávu Jarvisovi…" aria-label="Zpráva pro Jarvise"/>
-            <button className="send-button" onClick={() => sendMessage()} aria-label="Odeslat"><Send size={18}/></button>
+            <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendMessage()} placeholder="Napište zprávu Jarvisovi…" aria-label="Zpráva pro Jarvise" disabled={loading}/>
+            <button className="send-button" onClick={() => sendMessage()} aria-label="Odeslat" disabled={loading}><Send size={18}/></button>
           </div>
-          <div className="composer-note">Hlasové rozpoznávání vyžaduje povolený mikrofon a podporovaný prohlížeč.</div>
+          <div className="composer-note">Mikrofon vyžaduje povolení v prohlížeči. Hlas závisí na hlasech dostupných v zařízení.</div>
         </section>
       </section>
-      <footer><span><span className="pulse-dot"/> {status}</span><span>J.A.R.V.I.S. · PRVNÍ VERZE</span></footer>
+      <footer><span><span className="pulse-dot"/> {status}</span><span>J.A.R.V.I.S. · VERZE 0.2</span></footer>
     </main>
   );
 }
