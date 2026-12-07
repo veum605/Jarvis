@@ -33,7 +33,7 @@ function toPlayableAudio(inlineData) {
     return { audio, contentType: mimeType.split(";")[0] };
   }
 
-  const rateMatch = mimeType.match(/rate=(\\d+)/);
+  const rateMatch = mimeType.match(/rate=(\d+)/);
   const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
   return { audio: pcmToWav(audio, sampleRate), contentType: "audio/wav" };
 }
