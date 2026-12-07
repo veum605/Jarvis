@@ -1,0 +1,53 @@
+import OpenAI from "openai";
+
+const SYSTEM_INSTRUCTIONS = `Jsi J.A.R.V.I.S., osobní digitální asistent. Odpovídej přirozenou, zdvořilou češtinou. Buď přesný, praktický a stručný, ale u složitých úkolů vysvětli postup. Nepředstírej, že ovládáš zařízení, aplikace nebo internet, pokud k tomu nemáš skutečně připojený nástroj. Upozorni na nejistotu a nikdy nežádej uživatele o hesla, API klíče, obnovovací fráze ani jiné tajné údaje.`;
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return res.status(405).json({ error: "Použijte metodu POST." });
+  }
+
+  if (!process.env.OPENAI_API_KEY) {
+    return res.status(503).json({
+      error: "AI služba zatím není nakonfigurována. Správce musí bezpečně nastavit OPENAI_API_KEY v prostředí hostingu."
+    });
+  }
+
+  const messages = req.body?.messages;
+  if (!Array.isArray(messages) || messages.length === 0 || messages.length > 20) {
+    return res.status(400).json({ error: "Zprávy nejsou ve správném formátu." });
+  }
+
+  const input = messages
+    .filter((item) =>
+      item &&
+      (item.role === "user" || item.role === "assistant") &&
+      typeof item.text === "string" &&
+      item.text.trim().length > 0
+    )
+    .map((item) => ({
+      role: item.role,
+      content: item.text.trim().slice(0, 6000)
+    }));
+
+  if (!input.length || input[input.length - 1].role !== "user") {
+    return res.status(400).json({ error: "Chybí poslední uživatelská zpráva." });
+  }
+
+  try {
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    const response = await client.responses.create({
+      model: process.env.OPENAI_MODEL || "gpt-6.2-sol",
+      instructions: SYSTEM_INSTRUCTIONS,
+      input
+    });
+
+    return res.status(200).json({ reply: response.output_text || "Omlouvám se, nepodařilo se mi vytvořit textovou odpověď." });
+  } catch (error) {
+    console.error("Jarvis AI request failed:", error?.status || error?.name || "unknown");
+    return res.status(502).json({
+      error: "Nepodařilo se spojit s AI službou. Zkontrolujte nastavení API a zkuste to znovu."
+    });
+  }
+}
