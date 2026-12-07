@@ -23,7 +23,7 @@ export default function App() {
     if (!voiceEnabled || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     // Pro mluvení sjednotíme název asistenta, aby se zkratka nehláskovala.
-    const spokenText = text.replace(/J\\.A\\.R\\.V\\.I\\.S\\.?/gi, 'Jarvis');
+    const spokenText = text.replace(/J\.A\.R\.V\.I\.S\.?/gi, 'Jarvis');
     const utterance = new SpeechSynthesisUtterance(spokenText);
     const voices = window.speechSynthesis.getVoices();
     const czechVoices = voices.filter(v => v.lang?.toLowerCase().startsWith('cs'));
