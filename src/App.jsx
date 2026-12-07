@@ -3,7 +3,7 @@ import { Activity, AudioLines, Bot, Command, Cpu, Mic, MicOff, Send, ShieldCheck
 
 const welcome = {
   role: 'assistant',
-  text: 'Dobrý den. Jsem J.A.R.V.I.S., váš osobní asistent. Základní rozhraní je připraveno. Napište mi zprávu nebo použijte mikrofon. Pro živé odpovědi musí být aplikace nasazena a musí mít bezpečně nastavený OpenAI API klíč.'
+  text: 'Dobrý den. Jsem Jarvis, vaše osobní digitální asistentka. Rozhraní je připravené. Napište mi zprávu nebo použijte mikrofon. Pro živé odpovědi musí být aplikace nasazená a musí mít bezpečně nastavený OpenAI API klíč.'
 };
 
 export default function App() {
@@ -23,8 +23,8 @@ export default function App() {
     if (!voiceEnabled || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
 
-    // Zkratku J.A.R.V.I.S. převádíme na běžné jméno Jarvis, aby ji hlas nehláskoval.
-    const spokenText = text.replace(/J[\\s.,-]*A[\\s.,-]*R[\\s.,-]*V[\\s.,-]*I[\\s.,-]*S\\.?/gi, 'Jarvis');
+    // Zkratku Jarvis převádíme na běžné jméno Jarvis, aby ji hlas nehláskoval.
+    const spokenText = text.replace(/\\bJ\\s*\\.?\\s*A\\s*\\.?\\s*R\\s*\\.?\\s*V\\s*\\.?\\s*I\\s*\\.?\\s*S\\s*\\.?/gi, 'Jarvis');
     const utterance = new SpeechSynthesisUtterance(spokenText);
     const voices = window.speechSynthesis.getVoices();
     const femaleHint = /female|woman|zira|hazel|susan|jenny|aria|sonia|natasha|eva|katja|katerina|lucia|jana|tereza|zuzana|vlasta|iva|iveta|eli[sš]ka|lenka|petra|barbora/i;
@@ -117,7 +117,7 @@ export default function App() {
   return (
     <main className="shell">
       <header className="topbar">
-        <div className="brand"><div className="brand-mark"><AudioLines size={22}/></div><div><div className="brand-name">J.A.R.V.I.S.</div><div className="brand-sub">PERSONAL INTELLIGENCE SYSTEM</div></div></div>
+        <div className="brand"><div className="brand-mark"><AudioLines size={22}/></div><div><div className="brand-name">Jarvis</div><div className="brand-sub">PERSONAL INTELLIGENCE SYSTEM</div></div></div>
         <div className="top-status"><span className="pulse-dot"/><span>SYSTÉM ONLINE</span><span className="divider"/> <span className="device-label">WEB INTERFACE 0.2</span></div>
       </header>
 
@@ -145,8 +145,8 @@ export default function App() {
         <section className="chat-panel">
           <div className="chat-heading"><div><div className="eyebrow"><Sparkles size={14}/> OSOBNÍ ASISTENT</div><h1>Dobrý den.</h1><p>Jsem připraven přijímat vaše pokyny.</p></div><div className="chat-avatar"><Bot size={25}/></div></div>
           <div className="messages">
-            {messages.map((m, i) => <div className={'message ' + m.role} key={i}><div className="message-icon">{m.role === 'assistant' ? <Bot size={17}/> : 'JM'}</div><div className="bubble"><div className="message-author">{m.role === 'assistant' ? 'J.A.R.V.I.S.' : 'VY'}</div><p>{m.text}</p></div></div>)}
-            {loading && <div className="message assistant"><div className="message-icon"><Bot size={17}/></div><div className="bubble"><div className="message-author">J.A.R.V.I.S.</div><p>Pracuji na odpovědi…</p></div></div>}
+            {messages.map((m, i) => <div className={'message ' + m.role} key={i}><div className="message-icon">{m.role === 'assistant' ? <Bot size={17}/> : 'JM'}</div><div className="bubble"><div className="message-author">{m.role === 'assistant' ? 'Jarvis' : 'VY'}</div><p>{m.text}</p></div></div>)}
+            {loading && <div className="message assistant"><div className="message-icon"><Bot size={17}/></div><div className="bubble"><div className="message-author">Jarvis</div><p>Pracuji na odpovědi…</p></div></div>}
             <div ref={endRef}/>
           </div>
           <div className="composer">
@@ -157,7 +157,7 @@ export default function App() {
           <div className="composer-note">Mikrofon vyžaduje povolení v prohlížeči. Hlas závisí na hlasech dostupných v zařízení.</div>
         </section>
       </section>
-      <footer><span><span className="pulse-dot"/> {status}</span><span>J.A.R.V.I.S. · VERZE 0.2</span></footer>
+      <footer><span><span className="pulse-dot"/> {status}</span><span>Jarvis · VERZE 0.2</span></footer>
     </main>
   );
 }
