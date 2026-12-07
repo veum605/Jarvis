@@ -53,15 +53,15 @@ Po změně proměnných prostředí je potřeba nové nasazení. Nikdy neposíle
 V lokálním prostředí je potřeba spustit hosting, který podporuje Vercel Functions, například Vercel CLI. Samotný `vite dev` server endpoint `/api/chat` automaticky nespouští.
 
 
-## Český ženský hlas přes Azure Speech
+## Český ženský hlas Klára přes Gemini TTS
 
-Hlasový výstup používá výhradně český neurální hlas `cs-CZ-VlastaNeural` přes serverovou funkci `/api/speech`. Klíč služby se nikdy neposílá do prohlížeče ani neukládá do repozitáře.
+Hlasový výstup aplikace používá přednastavený hlas **Zephyr**, který je v projektu Klára označen jako „Klára“. Hlas generuje Google Gemini TTS na serverové funkci `/api/speech`. Tajný klíč se nikdy neposílá do prohlížeče ani neukládá do repozitáře.
 
-Ve Vercelu otevři projekt **jarvis** → **Settings** → **Environment Variables** a přidej tyto proměnné pro **Production** (případně také Preview):
+Ve Vercelu otevři projekt **jarvis** → **Settings** → **Environment Variables** a přidej:
 
-- `AZURE_SPEECH_KEY` – klíč z prostředku Speech v Azure.
-- `AZURE_SPEECH_REGION` – oblast prostředku Speech, například `westeurope`; zadej skutečnou oblast z Azure portálu, nikoli URL.
+- `GEMINI_API_KEY` – API klíč z Google AI Studio (serverová proměnná, nikdy ne `VITE_...`).
+- `GEMINI_TTS_MODEL` – volitelně přesný název TTS modelu, který máš povolený v Google AI Studio. Pokud proměnnou nevyplníš, použije se výchozí `gemini-2.5-flash-preview-tts`.
 
-Nejdříve je potřeba v Azure vytvořit prostředek **Speech** a z jeho stránky **Keys and Endpoint** převzít klíč a oblast. Poté spusť nové nasazení ve Vercelu, aby se proměnné načetly.
+Nastav proměnné pro Production (a případně Preview) a spusť nové nasazení. Stávající `OPENAI_API_KEY` zůstává pro inteligentní textové odpovědi Jarvise; hlasový výstup bude samostatně generovat Gemini. Azure proměnné `AZURE_SPEECH_KEY` a `AZURE_SPEECH_REGION` už pro hlas Kláry nejsou potřeba.
 
-Pokud proměnné nejsou nastavené nebo Azure hlas vrátí chybu, aplikace nepřepne na mužský ani anglický systémový hlas. Zobrazí chybový stav.
+**Poznámka:** Hlas Kláry je v této integraci navázán na hlas Gemini `Zephyr`. Pokud chceš přesně stejný hlasový profil jako v samostatné aplikaci Klára, nastav `GEMINI_TTS_MODEL` na model používaný v této aplikaci.
