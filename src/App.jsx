@@ -157,7 +157,7 @@ export default function App() {
           </div>
           <div className="voice-row">
             <div><Volume2 size={17}/><span>Hlasový výstup</span></div>
-            <button className={'toggle ' + (voiceEnabled ? 'on' : '')} onClick={() => {setVoiceEnabled(v => !v); if (!next) { audioRef.current?.pause(); setSpeaking(false); }}} aria-label="Přepnout hlas"><span/></button>
+            <button className={'toggle ' + (voiceEnabled ? 'on' : '')} onClick={() => { const next = !voiceEnabled; setVoiceEnabled(next); if (!next) { audioRef.current?.pause(); setSpeaking(false); } }} aria-label="Přepnout hlas"><span/></button>
           </div>
         </aside>
 
