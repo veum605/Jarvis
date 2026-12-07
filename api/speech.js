@@ -1,12 +1,41 @@
-const VOICE = "cs-CZ-VlastaNeural";
+import { GoogleGenAI } from "@google/genai";
 
-function escapeXml(value) {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
+const KLARA_VOICE = "Zephyr";
+const DEFAULT_MODEL = "gemini-2.5-flash-preview-tts";
+
+function pcmToWav(pcm, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
+  const header = Buffer.alloc(44);
+  const byteRate = sampleRate * channels * bitsPerSample / 8;
+  const blockAlign = channels * bitsPerSample / 8;
+
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcm.length, 40);
+
+  return Buffer.concat([header, pcm]);
+}
+
+function toPlayableAudio(inlineData) {
+  const audio = Buffer.from(inlineData.data, "base64");
+  const mimeType = (inlineData.mimeType || "audio/pcm").toLowerCase();
+
+  if (mimeType.includes("wav") || mimeType.includes("mpeg") || mimeType.includes("mp3") || mimeType.includes("ogg")) {
+    return { audio, contentType: mimeType.split(";")[0] };
+  }
+
+  const rateMatch = mimeType.match(/rate=(\d+)/);
+  const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+  return { audio: pcmToWav(audio, sampleRate), contentType: "audio/wav" };
 }
 
 export default async function handler(req, res) {
@@ -15,17 +44,11 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Použijte metodu POST." });
   }
 
-  const key = process.env.AZURE_SPEECH_KEY;
-  const region = process.env.AZURE_SPEECH_REGION;
-
-  if (!key || !region) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
     return res.status(503).json({
-      error: "Český hlas ještě není nakonfigurován. Ve Vercelu je potřeba nastavit AZURE_SPEECH_KEY a AZURE_SPEECH_REGION."
+      error: "Hlas Kláry zatím není nakonfigurován. Ve Vercelu nastavte GEMINI_API_KEY."
     });
-  }
-
-  if (!/^[a-z0-9-]+$/i.test(region)) {
-    return res.status(500).json({ error: "Oblast Azure Speech není nastavena správně." });
   }
 
   const text = req.body?.text;
@@ -33,34 +56,42 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Text pro hlasový výstup je prázdný nebo příliš dlouhý." });
   }
 
-  const ssml = `<speak version="1.0" xml:lang="cs-CZ"><voice name="${VOICE}">${escapeXml(text.trim())}</voice></speak>`;
-
   try {
-    const response = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-      method: "POST",
-      headers: {
-        "Ocp-Apim-Subscription-Key": key,
-        "Content-Type": "application/ssml+xml",
-        "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
-        "User-Agent": "Jarvis-Web"
-      },
-      body: ssml
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+      model: process.env.GEMINI_TTS_MODEL || DEFAULT_MODEL,
+      contents: [{
+        role: "user",
+        parts: [{
+          text: "Mluv česky jako Klára: přirozeným, příjemným, vřelým a klidným ženským hlasem. Zachovej přesné znění textu, nepřidávej komentář a čti plynule. Text k přečtení:\n" + text.trim()
+        }]
+      }],
+      config: {
+        responseModalities: ["AUDIO"],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: KLARA_VOICE }
+          }
+        }
+      }
     });
 
-    if (!response.ok) {
-      console.error("Azure Speech request failed:", response.status);
-      return res.status(502).json({
-        error: "Azure Speech nedokázal vytvořit český hlas. Zkontrolujte klíč, oblast a stav služby."
-      });
+    const parts = response.candidates?.[0]?.content?.parts || [];
+    const audioPart = parts.find(part => part.inlineData?.data);
+    if (!audioPart) {
+      console.error("Gemini TTS returned no audio data.");
+      return res.status(502).json({ error: "Hlas Kláry se nepodařilo vytvořit. Zkontrolujte model Gemini TTS." });
     }
 
-    const audio = Buffer.from(await response.arrayBuffer());
-    res.setHeader("Content-Type", "audio/mpeg");
+    const { audio, contentType } = toPlayableAudio(audioPart.inlineData);
+    res.setHeader("Content-Type", contentType);
     res.setHeader("Content-Length", String(audio.length));
     res.setHeader("Cache-Control", "no-store");
     return res.status(200).send(audio);
   } catch (error) {
-    console.error("Azure Speech request error:", error?.name || "unknown");
-    return res.status(502).json({ error: "Hlasovou službu se nepodařilo kontaktovat." });
+    console.error("Gemini TTS request failed:", error?.status || error?.name || "unknown");
+    return res.status(502).json({
+      error: "Služba hlasu Kláry neodpověděla. Zkontrolujte GEMINI_API_KEY, dostupnost modelu a nastavení kvót."
+    });
   }
 }

@@ -173,7 +173,7 @@ export default function App() {
             <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendMessage()} placeholder="Napište zprávu Jarvisovi…" aria-label="Zpráva pro Jarvise" disabled={loading}/>
             <button className="send-button" onClick={() => sendMessage()} aria-label="Odeslat" disabled={loading}><Send size={18}/></button>
           </div>
-          <div className="composer-note">Mikrofon vyžaduje povolení v prohlížeči. Hlas závisí na hlasech dostupných v zařízení.</div>
+          <div className="composer-note">Mikrofon vyžaduje povolení v prohlížeči. Hlasový výstup zajišťuje Klára přes Gemini TTS.</div>
         </section>
       </section>
       <footer><span><span className="pulse-dot"/> {status}</span><span>Jarvis · VERZE 0.2</span></footer>
