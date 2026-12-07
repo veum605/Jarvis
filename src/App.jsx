@@ -46,19 +46,21 @@ export default function App() {
 
     // Výběr je záměrně omezen na rozpoznatelně ženské hlasy. Pokud žádný není,
     // Jarvis raději nebude mluvit mužským hlasem.
-    const czechFemale = availableVoices.find(v =>
+    // Použijeme výhradně český ženský hlas. Anglický hlas nesmí být náhradou,
+    // protože by český text četl s anglickou výslovností.
+    const voicesNow = window.speechSynthesis.getVoices();
+    const voices = voicesNow.length ? voicesNow : availableVoices;
+    const czechFemale = voices.find(v =>
       v.lang?.toLowerCase().startsWith('cs') && femaleHint.test(v.name)
     );
-    const anyFemale = availableVoices.find(v => femaleHint.test(v.name));
-    const preferred = czechFemale || anyFemale;
 
-    if (!preferred) {
-      setStatus('Ženský hlas není v zařízení dostupný. Zkontrolujte nainstalované české hlasy systému.');
+    if (!czechFemale) {
+      setStatus('Český ženský hlas není v zařízení dostupný. Nainstalujte český ženský hlas ve Windows a obnovte stránku.');
       return;
     }
 
-    utterance.voice = preferred;
-    utterance.lang = preferred.lang || 'cs-CZ';
+    utterance.voice = czechFemale;
+    utterance.lang = 'cs-CZ';
     utterance.rate = 0.96;
     utterance.pitch = 1.08;
 
