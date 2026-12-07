@@ -21,53 +21,55 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState('Rozhraní připraveno');
   const [voiceEnabled, setVoiceEnabled] = useState(true);
-  const [availableVoices, setAvailableVoices] = useState([]);
   const recognition = useRef(null);
   const endRef = useRef(null);
+  const audioRef = useRef(null);
+  const audioUrlRef = useRef(null);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, loading]);
 
-  useEffect(() => {
-    if (!('speechSynthesis' in window)) return;
-    const loadVoices = () => setAvailableVoices(window.speechSynthesis.getVoices());
-    loadVoices();
-    window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
-    return () => window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
+  useEffect(() => () => {
+    audioRef.current?.pause();
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
   }, []);
 
-  function speak(text) {
-    if (!voiceEnabled || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
+  async function speak(text) {
+    if (!voiceEnabled) return;
+    audioRef.current?.pause();
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+    setStatus('Připravuji český ženský hlas…');
 
-    // Zkratku Jarvis převádíme na běžné jméno Jarvis, aby ji hlas nehláskoval.
-    const spokenText = text.replace(/\bJ\s*\.?\s*A\s*\.?\s*R\s*\.?\s*V\s*\.?\s*I\s*\.?\s*S\s*\.?/gi, 'Jarvis');
-    const utterance = new SpeechSynthesisUtterance(spokenText);
-    const femaleHint = /female|woman|zira|hazel|susan|jenny|aria|sonia|natasha|eva|katja|katerina|lucia|jana|tereza|zuzana|vlasta|iva|iveta|eli[sš]ka|lenka|petra|barbora|microsoft\s*(?:vlasta|helena)|google.*female/i;
+    try {
+      const response = await fetch('/api/speech', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text.slice(0, 5000) })
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Český hlas se nepodařilo připravit.');
+      }
 
-    // Výběr je záměrně omezen na rozpoznatelně ženské hlasy. Pokud žádný není,
-    // Jarvis raději nebude mluvit mužským hlasem.
-    // Použijeme výhradně český ženský hlas. Anglický hlas nesmí být náhradou,
-    // protože by český text četl s anglickou výslovností.
-    const voicesNow = window.speechSynthesis.getVoices();
-    const voices = voicesNow.length ? voicesNow : availableVoices;
-    const czechFemale = voices.find(v =>
-      v.lang?.toLowerCase().startsWith('cs') && femaleHint.test(v.name)
-    );
-
-    if (!czechFemale) {
-      setStatus('Český ženský hlas není v zařízení dostupný. Nainstalujte český ženský hlas ve Windows a obnovte stránku.');
-      return;
+      const audioUrl = URL.createObjectURL(await response.blob());
+      audioUrlRef.current = audioUrl;
+      const audio = new Audio(audioUrl);
+      audioRef.current = audio;
+      audio.onplay = () => setSpeaking(true);
+      audio.onended = () => {
+        setSpeaking(false);
+        URL.revokeObjectURL(audioUrl);
+        if (audioUrlRef.current === audioUrl) audioUrlRef.current = null;
+      };
+      audio.onerror = () => {
+        setSpeaking(false);
+        setStatus('Přehrání českého hlasu se nezdařilo.');
+      };
+      await audio.play();
+      setStatus('AI asistent připraven');
+    } catch (error) {
+      setSpeaking(false);
+      setStatus(error.message || 'Hlasová služba není dostupná.');
     }
-
-    utterance.voice = czechFemale;
-    utterance.lang = 'cs-CZ';
-    utterance.rate = 0.96;
-    utterance.pitch = 1.08;
-
-    utterance.onstart = () => setSpeaking(true);
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
-    window.speechSynthesis.speak(utterance);
   }
 
   async function sendMessage(value = draft) {
@@ -155,7 +157,7 @@ export default function App() {
           </div>
           <div className="voice-row">
             <div><Volume2 size={17}/><span>Hlasový výstup</span></div>
-            <button className={'toggle ' + (voiceEnabled ? 'on' : '')} onClick={() => {setVoiceEnabled(v => !v); window.speechSynthesis?.cancel();}} aria-label="Přepnout hlas"><span/></button>
+            <button className={'toggle ' + (voiceEnabled ? 'on' : '')} onClick={() => {setVoiceEnabled(v => !v); if (!next) { audioRef.current?.pause(); setSpeaking(false); }}} aria-label="Přepnout hlas"><span/></button>
           </div>
         </aside>
 
