@@ -116,7 +116,7 @@ export default function App() {
             <div className="card-title">STAV SYSTÉMU</div>
             <div className="metric"><span><Activity size={15}/> Rozhraní</span><b className="good">AKTIVNÍ</b></div>
             <div className="metric"><span><Cpu size={15}/> AI připojení</span><b className={status === 'AI asistent připraven' ? 'good' : 'pending'}>{status === 'AI asistent připraven' ? 'PŘIPRAVENO' : 'VYŽADUJE NASTAVENÍ'}</b></div>
-            <div className="metric"><span><ShieldCheck size={15}/> Klíč API</span><b className="good">NA SERVERU</b></div>
+            <div className="metric"><span><ShieldCheck size={15}/> Klíč API</span><b className="pending">MIMO KÓD</b></div>
             <div className="metric"><span><Wifi size={15}/> Síť</span><b className="good">PŘIPRAVENA</b></div>
           </div>
           <div className="voice-row">
