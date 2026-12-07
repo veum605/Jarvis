@@ -24,7 +24,7 @@ export default function App() {
     window.speechSynthesis.cancel();
 
     // Zkratku Jarvis převádíme na běžné jméno Jarvis, aby ji hlas nehláskoval.
-    const spokenText = text.replace(/\\bJ\\s*\\.?\\s*A\\s*\\.?\\s*R\\s*\\.?\\s*V\\s*\\.?\\s*I\\s*\\.?\\s*S\\s*\\.?/gi, 'Jarvis');
+    const spokenText = text.replace(/\bJ\s*\.?\s*A\s*\.?\s*R\s*\.?\s*V\s*\.?\s*I\s*\.?\s*S\s*\.?/gi, 'Jarvis');
     const utterance = new SpeechSynthesisUtterance(spokenText);
     const voices = window.speechSynthesis.getVoices();
     const femaleHint = /female|woman|zira|hazel|susan|jenny|aria|sonia|natasha|eva|katja|katerina|lucia|jana|tereza|zuzana|vlasta|iva|iveta|eli[sš]ka|lenka|petra|barbora/i;
