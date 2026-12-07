@@ -51,3 +51,17 @@ Po změně proměnných prostředí je potřeba nové nasazení. Nikdy neposíle
 
 ### Lokální vývoj
 V lokálním prostředí je potřeba spustit hosting, který podporuje Vercel Functions, například Vercel CLI. Samotný `vite dev` server endpoint `/api/chat` automaticky nespouští.
+
+
+## Český ženský hlas přes Azure Speech
+
+Hlasový výstup používá výhradně český neurální hlas `cs-CZ-VlastaNeural` přes serverovou funkci `/api/speech`. Klíč služby se nikdy neposílá do prohlížeče ani neukládá do repozitáře.
+
+Ve Vercelu otevři projekt **jarvis** → **Settings** → **Environment Variables** a přidej tyto proměnné pro **Production** (případně také Preview):
+
+- `AZURE_SPEECH_KEY` – klíč z prostředku Speech v Azure.
+- `AZURE_SPEECH_REGION` – oblast prostředku Speech, například `westeurope`; zadej skutečnou oblast z Azure portálu, nikoli URL.
+
+Nejdříve je potřeba v Azure vytvořit prostředek **Speech** a z jeho stránky **Keys and Endpoint** převzít klíč a oblast. Poté spusť nové nasazení ve Vercelu, aby se proměnné načetly.
+
+Pokud proměnné nejsou nastavené nebo Azure hlas vrátí chybu, aplikace nepřepne na mužský ani anglický systémový hlas. Zobrazí chybový stav.
