@@ -21,10 +21,19 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState('Rozhraní připraveno');
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [availableVoices, setAvailableVoices] = useState([]);
   const recognition = useRef(null);
   const endRef = useRef(null);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, loading]);
+
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return;
+    const loadVoices = () => setAvailableVoices(window.speechSynthesis.getVoices());
+    loadVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+    return () => window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
+  }, []);
 
   function speak(text) {
     if (!voiceEnabled || !('speechSynthesis' in window)) return;
@@ -33,19 +42,18 @@ export default function App() {
     // Zkratku Jarvis převádíme na běžné jméno Jarvis, aby ji hlas nehláskoval.
     const spokenText = text.replace(/\bJ\s*\.?\s*A\s*\.?\s*R\s*\.?\s*V\s*\.?\s*I\s*\.?\s*S\s*\.?/gi, 'Jarvis');
     const utterance = new SpeechSynthesisUtterance(spokenText);
-    const voices = window.speechSynthesis.getVoices();
-    const femaleHint = /female|woman|zira|hazel|susan|jenny|aria|sonia|natasha|eva|katja|katerina|lucia|jana|tereza|zuzana|vlasta|iva|iveta|eli[sš]ka|lenka|petra|barbora/i;
+    const femaleHint = /female|woman|zira|hazel|susan|jenny|aria|sonia|natasha|eva|katja|katerina|lucia|jana|tereza|zuzana|vlasta|iva|iveta|eli[sš]ka|lenka|petra|barbora|microsoft\s*(?:vlasta|helena)|google.*female/i;
 
-    // Nejdřív ženský český hlas; pokud v zařízení není, zkusíme jiný ženský hlas.
-    const czechFemale = voices.find(v =>
+    // Výběr je záměrně omezen na rozpoznatelně ženské hlasy. Pokud žádný není,
+    // Jarvis raději nebude mluvit mužským hlasem.
+    const czechFemale = availableVoices.find(v =>
       v.lang?.toLowerCase().startsWith('cs') && femaleHint.test(v.name)
     );
-    const anyFemale = voices.find(v => femaleHint.test(v.name));
+    const anyFemale = availableVoices.find(v => femaleHint.test(v.name));
     const preferred = czechFemale || anyFemale;
 
     if (!preferred) {
-      setStatus('V zařízení není dostupný rozpoznatelný ženský hlas. Je potřeba jej nainstalovat v nastavení hlasů systému.');
-      console.warn('Ženský hlas nebyl nalezen.', voices.map(v => ({ name: v.name, lang: v.lang })));
+      setStatus('Ženský hlas není v zařízení dostupný. Zkontrolujte nainstalované české hlasy systému.');
       return;
     }
 
@@ -150,7 +158,7 @@ export default function App() {
         </aside>
 
         <section className="chat-panel">
-          <div className="chat-heading"><div><div className="eyebrow"><Sparkles size={14}/> OSOBNÍ ASISTENT</div><h1>Dobrý den.</h1><p>Jsem připraven přijímat vaše pokyny.</p></div><div className="chat-avatar"><Bot size={25}/></div></div>
+          <div className="chat-heading"><div><div className="eyebrow"><Sparkles size={14}/> OSOBNÍ ASISTENT</div><h1>Dobrý den.</h1><p>Jsem připravená přijímat vaše pokyny.</p></div><div className="chat-avatar"><Bot size={25}/></div></div>
           <div className="messages">
             {messages.map((m, i) => <div className={'message ' + m.role} key={i}><div className="message-icon">{m.role === 'assistant' ? <Bot size={17}/> : 'JM'}</div><div className="bubble"><div className="message-author">{m.role === 'assistant' ? 'Jarvis' : 'VY'}</div><p>{m.text}</p></div></div>)}
             {loading && <div className="message assistant"><div className="message-icon"><Bot size={17}/></div><div className="bubble"><div className="message-author">Jarvis</div><p>Pracuji na odpovědi…</p></div></div>}
