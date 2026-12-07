@@ -26,8 +26,8 @@ export default function App() {
     utterance.lang = 'cs-CZ';
     const voices = window.speechSynthesis.getVoices();
     const czechVoices = voices.filter(v => v.lang?.toLowerCase().startsWith('cs'));
-    const maleHint = /male|muž|david|jakub|pavel|michal/i;
-    const preferred = czechVoices.find(v => maleHint.test(v.name));
+    const femaleHint = /female|žena|ženský|zuzana|iva|eliska|tereza/i;
+    const preferred = czechVoices.find(v => femaleHint.test(v.name));
     if (preferred) utterance.voice = preferred;
     else if (czechVoices[0]) utterance.voice = czechVoices[0];
     utterance.onstart = () => setSpeaking(true);
