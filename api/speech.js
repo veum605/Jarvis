@@ -63,7 +63,7 @@ export default async function handler(req, res) {
       contents: [{
         role: "user",
         parts: [{
-          text: "Mluv česky jako Klára: přirozeným, příjemným, vřelým a klidným ženským hlasem. Zachovej přesné znění textu, nepřidávej komentář a čti plynule. Text k přečtení:\\n" + text.trim()
+          text: "Mluv česky jako Klára: přirozeným, příjemným, vřelým a klidným ženským hlasem. Zachovej přesné znění textu, nepřidávej komentář a čti plynule. Text k přečtení:\n" + text.trim()
         }]
       }],
       config: {
