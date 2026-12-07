@@ -6,6 +6,13 @@ const welcome = {
   text: 'Dobrý den. Jsem Jarvis, vaše osobní digitální asistentka. Rozhraní je připravené. Napište mi zprávu nebo použijte mikrofon. Pro živé odpovědi musí být aplikace nasazená a musí mít bezpečně nastavený OpenAI API klíč.'
 };
 
+function normalizeAssistantText(value) {
+  return value
+    .replace(/\bJ\s*\.?\s*A\s*\.?\s*R\s*\.?\s*V\s*\.?\s*I\s*\.?\s*S\s*\.?/gi, 'Jarvis')
+    .replace(/tvůj osobní digitální asistent/gi, 'vaše osobní digitální asistentka')
+    .replace(/tvůj osobní asistent/gi, 'vaše osobní asistentka');
+}
+
 export default function App() {
   const [messages, setMessages] = useState([welcome]);
   const [draft, setDraft] = useState('');
@@ -74,7 +81,7 @@ export default function App() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Požadavek se nepodařilo dokončit.');
-      const answer = data.reply || 'Omlouvám se, nedostal jsem textovou odpověď.';
+      const answer = normalizeAssistantText(data.reply || 'Omlouvám se, nedostala jsem textovou odpověď.');
       setMessages(prev => [...prev, { role: 'assistant', text: answer }]);
       setStatus('AI asistent připraven');
       speak(answer);
