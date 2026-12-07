@@ -22,28 +22,19 @@ export default function App() {
   function speak(text) {
     if (!voiceEnabled || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
-    // Pro mluvení sjednotíme název asistenta, aby se zkratka nehláskovala.
-    const spokenText = text.replace(/J\.A\.R\.V\.I\.S\.?/gi, 'Jarvis');
+
+    // Při mluvení vyslovuj název jako jedno slovo, ne po jednotlivých písmenech.
+    const spokenText = text.replace(/J[\\s.,-]*A[\\s.,-]*R[\\s.,-]*V[\\s.,-]*I[\\s.,-]*S\\.?/gi, 'Džárvis');
     const utterance = new SpeechSynthesisUtterance(spokenText);
+    utterance.lang = 'cs-CZ';
+
+    // Zachovej původní mužský český hlas: vyber první dostupný český hlas.
     const voices = window.speechSynthesis.getVoices();
-    const czechVoices = voices.filter(v => v.lang?.toLowerCase().startsWith('cs'));
-
-    // SpeechSynthesisVoice nemá spolehlivý údaj o pohlaví; vybíráme podle známých ženských názvů hlasů.
-    const femaleHint = /female|žena|ženský|vlasta|zuzana|iva|iveta|eliska|eliška|tereza|jana|zira|hazel|susan|jenny|aria|sonia|natasha|eva|katja|katerina|lucia/i;
-    const preferred = czechVoices.find(v => femaleHint.test(v.name))
-      || voices.find(v => femaleHint.test(v.name));
-
-    // Nikdy tiše nespadneme na mužský výchozí hlas.
-    if (!preferred) {
-      console.warn('Nebyl nalezen rozpoznatelný ženský hlas.', voices.map(v => ({ name: v.name, lang: v.lang })));
-      setStatus('Ženský hlas není v zařízení rozpoznán – je potřeba vybrat nebo nainstalovat hlas.');
-      return;
+    const czechVoice = voices.find(v => v.lang?.toLowerCase().startsWith('cs'));
+    if (czechVoice) {
+      utterance.voice = czechVoice;
+      utterance.lang = czechVoice.lang || 'cs-CZ';
     }
-
-    utterance.voice = preferred;
-    utterance.lang = preferred.lang || 'cs-CZ';
-    utterance.rate = 0.96;
-    utterance.pitch = 1.04;
 
     utterance.onstart = () => setSpeaking(true);
     utterance.onend = () => setSpeaking(false);
