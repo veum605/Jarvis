@@ -23,16 +23,16 @@ export default async function handler(req, res) {
       voice: "coral",
       input: text.trim(),
       instructions: "Speak Czech fluently and naturally. Use a warm, clear, friendly feminine voice, like a helpful personal assistant named Klára. Keep a conversational pace. Do not add or omit words.",
-      response_format: "wav"
+      response_format: "mp3"
     });
 
     const wav = Buffer.from(await audio.arrayBuffer());
-    if (wav.length < 44 || wav.toString("ascii", 0, 4) !== "RIFF" || wav.toString("ascii", 8, 4) !== "WAVE") {
-      console.error("OpenAI TTS returned an invalid WAV response.");
-      return res.status(502).json({ error: "Hlasová služba nevrátila platný zvukový soubor." });
+    if (wav.length < 128) {
+      console.error("OpenAI TTS returned an empty or truncated audio response.");
+      return res.status(502).json({ error: "Hlasová služba vrátila prázdný nebo neúplný zvuk." });
     }
 
-    res.setHeader("Content-Type", "audio/wav");
+    res.setHeader("Content-Type", "audio/mpeg");
     res.setHeader("Content-Length", String(wav.length));
     res.setHeader("Cache-Control", "no-store");
     return res.status(200).send(wav);
