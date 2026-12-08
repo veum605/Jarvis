@@ -15,6 +15,15 @@ function normalizeAssistantText(value) {
 
 export default function App() {
   const [messages, setMessages] = useState([welcome]);
+  // User-approved memory is stored locally in this browser, never in the public repository.
+  const [memory, setMemory] = useState(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem('jarvis.memory.v1') || '[]');
+      return Array.isArray(saved) ? saved.filter(item => typeof item === 'string').slice(-20) : [];
+    } catch {
+      return [];
+    }
+  });
   const [draft, setDraft] = useState('');
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -76,6 +85,19 @@ export default function App() {
     const text = value.trim();
     if (!text || loading) return;
     const nextMessages = [...messages, { role: 'user', text }];
+    let nextMemory = memory;
+    // Save only explicit "remember this" requests; never store credentials or recovery secrets.
+    const asksToRemember = /zapamatuj|pamatuj si|ulož si/i.test(text);
+    const looksSensitive = /(heslo|password|api[ _-]?key|obnovovací fráze|seed phrase|soukromý klíč|private key)/i.test(text);
+    if (asksToRemember && !looksSensitive) {
+      nextMemory = [...memory.filter(item => item !== text), text.slice(0, 1200)].slice(-20);
+      try {
+        window.localStorage.setItem('jarvis.memory.v1', JSON.stringify(nextMemory));
+        setMemory(nextMemory);
+      } catch {
+        setStatus('Paměť nelze uložit v tomto prohlížeči');
+      }
+    }
     setMessages(nextMessages);
     setDraft('');
     setLoading(true);
@@ -88,7 +110,8 @@ export default function App() {
           messages: nextMessages
             .filter(m => m.role === 'user' || m.role === 'assistant')
             .slice(-20)
-            .map(({ role, text }) => ({ role, text }))
+            .map(({ role, text }) => ({ role, text })),
+          memory: nextMemory
         })
       });
       const data = await response.json().catch(() => ({}));
