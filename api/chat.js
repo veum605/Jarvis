@@ -46,7 +46,7 @@ export default async function handler(req, res) {
     const response = await client.responses.create({
       model: process.env.OPENAI_MODEL || "gpt-6.2-sol",
       instructions: SYSTEM_INSTRUCTIONS + (memory.length
-        ? "\\n\\nDLOUHODOBÁ PAMĚŤ UŽIVATELE (údaje, které výslovně požádal uložit):\\n" + memory.map((item, index) => (index + 1) + ". " + item).join("\\n") + "\\nPoužij tyto informace přirozeně, pokud jsou relevantní. Pokud si uživatel vyžádá opravu nebo zapomenutí, respektuj to."
+        ? "\n\nDLOUHODOBÁ PAMĚŤ UŽIVATELE (údaje, které výslovně požádal uložit):\n" + memory.map((item, index) => (index + 1) + ". " + item).join("\n") + "\nPoužij tyto informace přirozeně, pokud jsou relevantní. Pokud si uživatel vyžádá opravu nebo zapomenutí, respektuj to."
         : ""),
       input
     });
