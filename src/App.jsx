@@ -35,6 +35,8 @@ export default function App() {
   const [gmailStatus, setGmailStatus] = useState({ connected: false, email: null });
   const [gmailConfiguration, setGmailConfiguration] = useState({ clientIdConfigured: null, clientSecretConfigured: null });
   const [gmailMessages, setGmailMessages] = useState([]);
+  const [selectedGmailMessage, setSelectedGmailMessage] = useState(null);
+  const [gmailDetailLoading, setGmailDetailLoading] = useState(false);
   const [gmailLoading, setGmailLoading] = useState(false);
   const [gmailError, setGmailError] = useState('');
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -128,6 +130,92 @@ export default function App() {
     }
   }
 
+  async function speakEmail(text) {
+    if (!voiceEnabled) {
+      setStatus('Nejprve zapněte hlasový výstup.');
+      return;
+    }
+    const cleanText = String(text || '').trim();
+    if (!cleanText) return;
+    audioRef.current?.pause();
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
+
+    // TTS endpoint accepts up to 1,800 characters per request. Split at sentence
+    // boundaries and play every chunk in order so long emails are read completely.
+    const sentences = cleanText.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleanText];
+    const chunks = [];
+    let chunk = '';
+    for (const sentence of sentences) {
+      const part = sentence.trim();
+      if (!part) continue;
+      if (chunk && (chunk.length + part.length + 1) > 1700) {
+        chunks.push(chunk);
+        chunk = '';
+      }
+      if (part.length > 1700) {
+        if (chunk) chunks.push(chunk);
+        chunk = '';
+        for (let i = 0; i < part.length; i += 1700) chunks.push(part.slice(i, i + 1700));
+      } else {
+        chunk = chunk ? chunk + ' ' + part : part;
+      }
+    }
+    if (chunk) chunks.push(chunk);
+
+    try {
+      for (let index = 0; index < chunks.length; index += 1) {
+        setStatus(`Klára čte e-mail · část ${index + 1}/${chunks.length}`);
+        const response = await fetch('/api/speech', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: chunks[index] }),
+          cache: 'no-store'
+        });
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.error || `Hlasová služba vrátila chybu HTTP ${response.status}.`);
+        }
+        const bytes = await response.arrayBuffer();
+        if (bytes.byteLength < 128) throw new Error('Hlasová služba vrátila prázdný zvuk.');
+        const url = URL.createObjectURL(new Blob([bytes], { type: response.headers.get('content-type') || 'audio/mpeg' }));
+        audioUrlRef.current = url;
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        audio.onplay = () => setSpeaking(true);
+        await new Promise((resolve, reject) => {
+          audio.onended = resolve;
+          audio.onerror = () => reject(new Error('Přehrávání zvuku se nezdařilo.'));
+          audio.play().catch(reject);
+        });
+        URL.revokeObjectURL(url);
+        if (audioUrlRef.current === url) audioUrlRef.current = null;
+      }
+      setSpeaking(false);
+      setStatus('Klára dočetla celý e-mail.');
+    } catch (error) {
+      setSpeaking(false);
+      setStatus(`Klára nemůže e-mail přečíst: ${error.message || 'neznámá chyba'}`);
+    }
+  }
+
+  async function openGmailMessage(id) {
+    setGmailDetailLoading(true);
+    setGmailError('');
+    setSelectedGmailMessage(null);
+    try {
+      const response = await fetch('/api/gmail/message?id=' + encodeURIComponent(id), { cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Celý e-mail se nepodařilo otevřít.');
+      setSelectedGmailMessage(data.message || null);
+    } catch (error) {
+      setGmailError(error.message || 'Nastala chyba při otevírání e-mailu.');
+    } finally {
+      setGmailDetailLoading(false);
+    }
+  }
+
   async function sendMessage(value = draft) {
     const text = value.trim();
     if (!text || loading) return;
@@ -208,6 +296,7 @@ export default function App() {
     await fetch('/api/gmail/disconnect', { method: 'POST' });
     setGmailStatus({ connected: false, email: null });
     setGmailMessages([]);
+    setSelectedGmailMessage(null);
     setGmailError('');
   }
 
@@ -351,8 +440,22 @@ export default function App() {
                 <span>{message.from}</span>
                 <p>{message.snippet}</p>
                 <small>{message.date}</small>
+                <button className="gmail-open-button" onClick={() => openGmailMessage(message.id)}>Otevřít celý e-mail</button>
               </article>
             ))}
+            {gmailDetailLoading && <p className="gmail-detail-status">Otevírám celý e-mail…</p>}
+            {selectedGmailMessage && (
+              <section className="gmail-full-message">
+                <div className="gmail-full-heading">
+                  <strong>{selectedGmailMessage.subject}</strong>
+                  <button className="gmail-disconnect" onClick={() => setSelectedGmailMessage(null)}>Zavřít</button>
+                </div>
+                <span>Od: {selectedGmailMessage.from}</span>
+                <span>Datum: {selectedGmailMessage.date}</span>
+                <div className="gmail-full-body">{selectedGmailMessage.body || 'Tato zpráva neobsahuje čitelný text.'}</div>
+                <button className="gmail-button" onClick={() => speakEmail(selectedGmailMessage.body)}>Přečíst celý e-mail nahlas</button>
+              </section>
+            )}
           </section>
           <div className="voice-row">
             <div><Volume2 size={17}/><span>Hlasový výstup</span></div>
