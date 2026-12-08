@@ -32,13 +32,7 @@ export default async function handler(req, res) {
       res.setHeader("Set-Cookie", headers["Set-Cookie"]);
       return res.redirect(302, "/?gmail=token_error");
     }
-    res.setHeader("Set-Cookie", [
-      headers["Set-Cookie"],
-      (() => {
-        const original = res.getHeader("Set-Cookie");
-        return original;
-      })()
-    ].filter(Boolean));
+    clearStateCookie(res);
     setTokenCookie(res, data.refresh_token);
     return res.redirect(302, "/?gmail=connected");
   } catch (err) {
