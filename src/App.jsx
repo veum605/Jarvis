@@ -89,14 +89,21 @@ export default function App() {
           utterance.rate = 0.96;
           utterance.pitch = 1.08;
           const voices = window.speechSynthesis.getVoices();
-          const czechVoice = voices.find(v => /^cs(-|_)/i.test(v.lang) && /female|zira|jana|katka|iveta|linda/i.test(v.name))
-            || voices.find(v => /^cs(-|_)/i.test(v.lang));
-          if (czechVoice) utterance.voice = czechVoice;
-          utterance.onstart = () => { setSpeaking(true); setStatus('Mluvím hlasem prohlížeče'); };
+          // Never silently fall back to a masculine/default voice. Use only a known Czech feminine voice.
+          const femaleCzechVoice = voices.find(v =>
+            /^cs(-|_)/i.test(v.lang) &&
+            /(vlasta|zuzana|jana|katka|iveta|linda|tereza|female|žensk)/i.test(v.name)
+          );
+          if (!femaleCzechVoice) {
+            setStatus('Gemini TTS selhalo a prohlížeč nenabízí rozpoznaný český ženský hlas.');
+            return;
+          }
+          utterance.voice = femaleCzechVoice;
+          utterance.onstart = () => { setSpeaking(true); setStatus('Klára mluví českým ženským hlasem prohlížeče'); };
           utterance.onend = () => { setSpeaking(false); setStatus('AI asistent připraven'); };
-          utterance.onerror = () => { setSpeaking(false); setStatus('Hlas není dostupný ani v prohlížeči'); };
+          utterance.onerror = () => { setSpeaking(false); setStatus('Český ženský hlas prohlížeče není dostupný'); };
           window.speechSynthesis.speak(utterance);
-          setStatus('Gemini TTS není dostupné – používám hlas prohlížeče');
+          setStatus('Gemini TTS není dostupné – používám český ženský hlas prohlížeče');
         } catch {
           setStatus(error.message || 'Gemini TTS i hlas prohlížeče selhaly.');
         }
