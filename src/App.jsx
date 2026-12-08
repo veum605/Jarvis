@@ -34,6 +34,10 @@ export default function App() {
   const [aiReady, setAiReady] = useState(null);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const recognition = useRef(null);
+  const listeningRef = useRef(false);
+  const submitAfterStopRef = useRef(false);
+  const transcriptRef = useRef('');
+  const restartTimerRef = useRef(null);
   const endRef = useRef(null);
   const audioRef = useRef(null);
   const audioUrlRef = useRef(null);
@@ -41,6 +45,9 @@ export default function App() {
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, loading]);
 
   useEffect(() => () => {
+    listeningRef.current = false;
+    window.clearTimeout(restartTimerRef.current);
+    recognition.current?.abort();
     audioRef.current?.pause();
     if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
   }, []);
@@ -166,25 +173,93 @@ export default function App() {
       setStatus('Hlasové rozpoznávání není v tomto prohlížeči dostupné');
       return;
     }
-    if (listening) {
-      recognition.current?.stop();
+
+    // Druhé stisknutí mikrofonu ukončí diktování a odešle celou zachycenou otázku.
+    if (listeningRef.current) {
+      listeningRef.current = false;
+      submitAfterStopRef.current = true;
       setListening(false);
+      setStatus('Dokončuji rozpoznání celé otázky…');
+      recognition.current?.stop();
       return;
     }
+
+    transcriptRef.current = '';
+    submitAfterStopRef.current = false;
+    listeningRef.current = true;
+
     const rec = new SpeechRecognition();
     recognition.current = rec;
     rec.lang = 'cs-CZ';
-    rec.interimResults = false;
+    rec.continuous = true;
+    rec.interimResults = true;
     rec.maxAlternatives = 1;
-    rec.onstart = () => { setListening(true); setStatus('Poslouchám…'); };
-    rec.onresult = event => {
-      const phrase = event.results?.[0]?.[0]?.transcript || '';
-      setStatus('Hlasový příkaz rozpoznán');
-      sendMessage(phrase);
+
+    rec.onstart = () => {
+      setListening(true);
+      setStatus('Naslouchám – domluvte celou otázku a potom znovu stiskněte mikrofon');
     };
-    rec.onerror = () => { setStatus('Mikrofon není dostupný nebo nebyl povolen'); setListening(false); };
-    rec.onend = () => setListening(false);
-    try { rec.start(); } catch { setListening(false); setStatus('Mikrofon se nepodařilo spustit'); }
+    rec.onresult = event => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        const phrase = result?.[0]?.transcript || '';
+        if (result.isFinal && phrase.trim()) {
+          transcriptRef.current = `${transcriptRef.current} ${phrase.trim()}`.trim();
+        } else {
+          interim += phrase;
+        }
+      }
+      setStatus(interim.trim()
+        ? `Rozpoznávám: ${interim.trim().slice(0, 90)}…`
+        : 'Naslouchám dál – otázka se průběžně ukládá');
+    };
+    rec.onerror = event => {
+      if (event.error === 'not-allowed' || event.error === 'audio-capture') {
+        listeningRef.current = false;
+        submitAfterStopRef.current = false;
+        setListening(false);
+        setStatus('Mikrofon nemá oprávnění nebo není dostupný');
+      } else if (event.error !== 'no-speech') {
+        setStatus(`Problém rozpoznávání řeči: ${event.error}`);
+      }
+    };
+    rec.onend = () => {
+      if (submitAfterStopRef.current) {
+        submitAfterStopRef.current = false;
+        const fullQuestion = transcriptRef.current.trim();
+        setListening(false);
+        if (fullQuestion) {
+          setStatus('Celá otázka rozpoznána – odesílám Jarvisovi');
+          sendMessage(fullQuestion);
+        } else {
+          setStatus('Nerozpoznala jsem žádnou řeč. Zkuste to prosím znovu.');
+        }
+        return;
+      }
+
+      // Chrome někdy ukončí rozpoznávání po krátkém tichu. Znovu ho spustíme,
+      // dokud uživatel sám nestiskne mikrofon pro dokončení otázky.
+      if (listeningRef.current) {
+        window.clearTimeout(restartTimerRef.current);
+        restartTimerRef.current = window.setTimeout(() => {
+          if (!listeningRef.current) return;
+          try { rec.start(); } catch {
+            setStatus('Obnovuji mikrofon – chvíli prosím počkejte');
+          }
+        }, 250);
+      } else {
+        setListening(false);
+      }
+    };
+
+    try {
+      rec.start();
+    } catch {
+      listeningRef.current = false;
+      setListening(false);
+      setStatus('Mikrofon se nepodařilo spustit');
+    }
   }
 
   return (
