@@ -327,7 +327,7 @@ export default function App() {
               <span className={gmailStatus.connected ? 'gmail-indicator connected' : 'gmail-indicator'}>{gmailStatus.connected ? 'PŘIPOJENO' : 'ODPOJENO'}</span>
             </div>
             {!gmailStatus.connected ? (
-              <button className="gmail-button" onClick={connectGmail}>Připojit moljiri7@gmail.com</button>
+              <button className="gmail-button" onClick={connectGmail}>Připojit ge.web3.global@gmail.com</button>
             ) : (
               <div className="gmail-actions">
                 <button className="gmail-button" onClick={loadGmailMessages} disabled={gmailLoading}>{gmailLoading ? 'Načítám…' : 'Načíst poslední e-maily'}</button>
