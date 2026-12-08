@@ -3,7 +3,8 @@ import { GoogleGenAI } from "@google/genai";
 // Gemini Developer API (AI Studio API keys) supports the 2.5 Flash TTS model.
 // Gemini 3.8 Flash TTS requires the separate Gemini Enterprise/Vertex AI
 // authentication flow and cannot be called with a plain API key.
-const KLARA_VOICE = process.env.KLARA_VOICE || "Zephyr";
+// Kore is a supported Gemini prebuilt voice commonly used for a feminine presentation.
+const KLARA_VOICE = "Kore";
 const DEFAULT_MODEL = "gemini-2.5-flash-preview-tts";
 const SAMPLE_RATE = 24000;
 
