@@ -33,7 +33,7 @@ export default function App() {
   const [status, setStatus] = useState('Rozhraní připraveno');
   const [aiReady, setAiReady] = useState(null);
   const [gmailStatus, setGmailStatus] = useState({ connected: false, email: null });
-  const [gmailConfiguration, setGmailConfiguration] = useState({ clientIdConfigured: null, clientSecretConfigured: null });
+  const [gmailConfiguration, setGmailConfiguration] = useState({ clientIdConfigured: null, clientSecretConfigured: null, redirectUri: null });
   const [gmailMessages, setGmailMessages] = useState([]);
   const [gmailLoading, setGmailLoading] = useState(false);
   const [gmailError, setGmailError] = useState('');
@@ -54,11 +54,11 @@ export default function App() {
       .then(response => response.json())
       .then(data => {
         setGmailStatus({ connected: Boolean(data.connected), email: data.email || null });
-        setGmailConfiguration(data.configuration || { clientIdConfigured: false, clientSecretConfigured: false });
+        setGmailConfiguration(data.configuration || { clientIdConfigured: false, clientSecretConfigured: false, redirectUri: null });
       })
       .catch(() => {
         setGmailStatus({ connected: false, email: null });
-        setGmailConfiguration({ clientIdConfigured: false, clientSecretConfigured: false });
+        setGmailConfiguration({ clientIdConfigured: false, clientSecretConfigured: false, redirectUri: null });
       });
   }, []);
 
@@ -337,7 +337,10 @@ export default function App() {
               <p className="gmail-error">Nastavení Vercelu: GOOGLE_CLIENT_ID {gmailConfiguration.clientIdConfigured ? 'OK' : 'CHYBÍ'} · GOOGLE_CLIENT_SECRET {gmailConfiguration.clientSecretConfigured ? 'OK' : 'CHYBÍ'}. Doplňte chybějící proměnné pro prostředí Preview a znovu nasaďte aplikaci.</p>
             ) : null}
             {!gmailStatus.connected ? (
-              <button className="gmail-button" onClick={connectGmail}>Připojit ge.web3.global@gmail.com</button>
+              <>
+                {gmailConfiguration.redirectUri && <p className="gmail-error">Povolená OAuth adresa pro toto nasazení: <code>{gmailConfiguration.redirectUri}</code></p>}
+                <button className="gmail-button" onClick={connectGmail}>Připojit ge.web3.global@gmail.com</button>
+              </>
             ) : (
               <div className="gmail-actions">
                 <button className="gmail-button" onClick={loadGmailMessages} disabled={gmailLoading}>{gmailLoading ? 'Načítám…' : 'Načíst poslední e-maily'}</button>
