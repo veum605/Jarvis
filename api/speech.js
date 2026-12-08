@@ -34,8 +34,8 @@ export default async function handler(req, res) {
   }
 
   const text = req.body?.text;
-  if (typeof text !== "string" || !text.trim() || text.length > 5000) {
-    return res.status(400).json({ error: "Text pro hlasový výstup je prázdný nebo příliš dlouhý." });
+  if (typeof text !== "string" || !text.trim() || text.length > 1800) {
+    return res.status(400).json({ error: "Text pro hlasový výstup je prázdný nebo delší než 1 800 znaků." });
   }
 
   try {
@@ -47,7 +47,7 @@ export default async function handler(req, res) {
       contents: [{
         role: "user",
         parts: [{
-          text: `Přečti přesně následující text přirozeným, klidným, přátelským českým ženským hlasem. Mluv jako osobní asistentka Klára. Neměň obsah: ${text.trim()}`
+          text: `Přečti následující text česky přirozeným, klidným ženským hlasem. ${text.trim()}`
         }]
       }],
       config: {
