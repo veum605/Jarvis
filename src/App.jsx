@@ -54,7 +54,7 @@ export default function App() {
     setStatus('Připravuji český ženský hlas…');
 
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 20000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 10000);
     try {
       const response = await fetch('/api/speech', {
         method: 'POST',
@@ -100,14 +100,14 @@ export default function App() {
       window.clearTimeout(timeoutId);
       setSpeaking(false);
       const reason = error?.name === 'AbortError'
-        ? 'Požadavek na hlas překročil 20 sekund.'
+        ? 'Požadavek na hlas překročil 10 sekund.'
         : (error?.message || 'Neznámá chyba hlasového výstupu.');
       console.error('Jarvis Gemini speech output failed:', error);
       // Fallback to the computer's installed Czech speech voice if Gemini TTS is unavailable.
       const synth = window.speechSynthesis;
       if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
         const voices = synth.getVoices();
-        const czechVoice = voices.find(voice => /^cs(-|_)/i.test(voice.lang));
+        const czechVoice = voices.find(voice => /^cs(-|_)/i.test(voice.lang) && /vlasta|zuzana|jana|iveta|tereza|barbora|eliška|eliska|lucie|kateřina|katerina|female|žensk/i.test(voice.name));
         if (czechVoice) {
           const utterance = new SpeechSynthesisUtterance(text);
           utterance.voice = czechVoice;
@@ -122,7 +122,7 @@ export default function App() {
           return;
         }
       }
-      setStatus(`Klára nemluví: Gemini TTS selhalo a počítač nenabízí český hlas. ${reason}`);
+      setStatus(`Klára nemluví: Gemini TTS selhalo a počítač nenabízí rozpoznaný český ženský hlas. ${reason}`);
     }
   }
 
@@ -229,7 +229,7 @@ export default function App() {
             <div className="card-title">STAV SYSTÉMU</div>
             <div className="metric"><span><Activity size={15}/> Rozhraní</span><b className="good">AKTIVNÍ</b></div>
             <div className="metric"><span><Cpu size={15}/> AI připojení</span><b className={aiReady === true ? 'good' : 'pending'}>{aiReady === true ? 'PŘIPRAVENO' : aiReady === false ? 'VYŽADUJE NASTAVENÍ' : 'NEOVĚŘENO'}</b></div>
-            <div className="metric"><span><ShieldCheck size={15}/> Klíč API</span><b className="pending">MIMO KÓD</b></div>
+            <div className="metric"><span><ShieldCheck size={15}/> Klíč API</span><b className="good" title="API klíč je uložený v zabezpečeném prostředí hostingu, ne ve zdrojovém kódu.">BEZPEČNĚ V HOSTINGU</b></div>
             <div className="metric"><span><Wifi size={15}/> Síť</span><b className="good">PŘIPRAVENA</b></div>
           </div>
           <div className="voice-row">
