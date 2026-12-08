@@ -1,5 +1,25 @@
-const MODEL = "gemini-3.8-flash-tts";
-const FALLBACK_VOICE = "Kore";
+import { GoogleGenAI } from "@google/genai";
+
+const MODEL = "gemini-2.5-flash-preview-tts";
+const VOICE = "Kore";
+const SAMPLE_RATE = 24000;
+
+function pcmToWav(pcm) {
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(SAMPLE_RATE, 24);
+  header.writeUInt32LE(SAMPLE_RATE * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -18,96 +38,50 @@ export default async function handler(req, res) {
   }
 
   try {
-    // Ask Google's voice catalog for a Czech female-presenting voice first.
-    // If the catalog has no match, use Kore as a stable prebuilt fallback.
-    let voice = FALLBACK_VOICE;
-    try {
-      const params = new URLSearchParams({
-        language_code: "cs-CZ",
-        gender: "female",
-        type: "prebuilt",
-        page_size: "10"
-      });
-      const voiceResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/voices?${params}`, {
-        headers: { "x-goog-api-key": apiKey }
-      });
-      if (voiceResponse.ok) {
-        const voiceData = await voiceResponse.json();
-        const match = voiceData.voices?.find(item => item.id || item.name);
-        if (match) voice = match.id || match.name;
-      }
-    } catch (voiceLookupError) {
-      console.warn("Czech female voice lookup failed; using fallback voice.");
-    }
-
-    // Use the current Gemini 3.8 TTS Interactions API on v1beta.
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        input: [{
-          type: "user_input",
-          content: [{
-            type: "text",
-            text: text.trim(),
-            annotations: [{
-              type: "speech_metadata",
-              style: "Speak naturally in Czech with a warm, calm, friendly feminine voice. Clear pronunciation and moderate pace."
-            }]
-          }]
-        }],
-        response_format: { type: "audio" },
-        generation_config: {
-          speech_config: [{ voice }]
+    // AI Studio API keys support Gemini 2.5 Flash TTS.
+    // Gemini 3.8 TTS requires Gemini Enterprise/Vertex authentication, not this API key.
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+      model: MODEL,
+      contents: [{
+        role: "user",
+        parts: [{
+          text: `Přečti přesně následující text přirozeným, klidným, přátelským českým ženským hlasem. Mluv jako osobní asistentka Klára. Neměň obsah: ${text.trim()}`
+        }]
+      }],
+      config: {
+        responseModalities: ["AUDIO"],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: VOICE }
+          }
         }
-      })
+      }
     });
 
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const message = data?.error?.message || data?.message || "Google Gemini TTS požadavek selhal.";
-      console.error("Gemini TTS API error:", response.status, message);
+    const audioPart = response.candidates?.[0]?.content?.parts
+      ?.find(part => part.inlineData?.data)?.inlineData;
+    if (!audioPart?.data) {
+      const finishReason = response.candidates?.[0]?.finishReason || "neznámý důvod";
+      console.error("Gemini 2.5 TTS returned no audio:", finishReason);
       return res.status(502).json({
-        error: `Gemini TTS chyba (${response.status}): ${message.slice(0, 500)}`
+        error: `Gemini 2.5 TTS nevrátil zvuková data (stav: ${finishReason}).`
       });
     }
 
-    // The REST Interactions API returns audio in steps[].content[].data (base64).
-    const steps = Array.isArray(data.steps) ? data.steps : [];
-    let audioBase64 = null;
-    for (const step of steps) {
-      if (step.type !== "model_output" || !Array.isArray(step.content)) continue;
-      for (const item of step.content) {
-        if (item.type === "audio" && typeof item.data === "string") audioBase64 = item.data;
-      }
-    }
-
-    if (!audioBase64 && typeof data.output_audio?.data === "string") {
-      audioBase64 = data.output_audio.data;
-    }
-    if (!audioBase64) {
-      console.error("Gemini TTS response contained no audio:", JSON.stringify(data).slice(0, 1200));
-      return res.status(502).json({ error: "Gemini odpověděl, ale neposlal zvuková data." });
-    }
-
-    const audio = Buffer.from(audioBase64, "base64");
-    if (audio.length < 44 || audio.toString("ascii", 0, 4) !== "RIFF") {
-      console.error("Gemini TTS returned unexpected audio format.");
-      return res.status(502).json({ error: "Gemini vrátil zvuk v neočekávaném formátu." });
-    }
+    const audio = Buffer.from(audioPart.data, "base64");
+    const isWav = audioPart.mimeType?.includes("wav") ||
+      (audio.length >= 12 && audio.toString("ascii", 0, 4) === "RIFF");
+    const wav = isWav ? audio : pcmToWav(audio);
 
     res.setHeader("Content-Type", "audio/wav");
-    res.setHeader("Content-Length", String(audio.length));
+    res.setHeader("Content-Length", String(wav.length));
     res.setHeader("Cache-Control", "no-store");
-    return res.status(200).send(audio);
+    return res.status(200).send(wav);
   } catch (error) {
-    console.error("Gemini TTS request failed:", error?.name || "Error", error?.message || "");
+    console.error("Gemini 2.5 TTS request failed:", error?.status || error?.name || "unknown", error?.message || "");
     return res.status(502).json({
-      error: "Spojení s Gemini TTS selhalo. Zkontrolujte přístup API klíče a dostupnost modelu."
+      error: `Gemini 2.5 TTS selhalo: ${(error?.message || "neznámá chyba").slice(0, 350)}`
     });
   }
 }
