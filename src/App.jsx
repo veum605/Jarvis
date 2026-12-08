@@ -17,11 +17,13 @@ export default function App() {
   const [messages, setMessages] = useState([welcome]);
   // User-approved memory is stored locally in this browser, never in the public repository.
   const [memory, setMemory] = useState(() => {
+    const defaults = ['Jméno uživatele je Jiří.'];
     try {
       const saved = JSON.parse(window.localStorage.getItem('jarvis.memory.v1') || '[]');
-      return Array.isArray(saved) ? saved.filter(item => typeof item === 'string').slice(-20) : [];
+      const stored = Array.isArray(saved) ? saved.filter(item => typeof item === 'string') : [];
+      return [...new Set([...defaults, ...stored])].slice(-20);
     } catch {
-      return [];
+      return defaults;
     }
   });
   const [draft, setDraft] = useState('');
