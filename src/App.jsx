@@ -69,8 +69,15 @@ export default function App() {
         throw new Error(data.error || `Hlasová služba vrátila chybu HTTP ${response.status}.`);
       }
 
-      const audioBlob = await response.blob();
-      if (!audioBlob.size) throw new Error('Hlasová služba vrátila prázdný zvukový soubor.');
+      const audioBytes = await response.arrayBuffer();
+      if (audioBytes.byteLength < 44) throw new Error('Hlasová služba vrátila neúplný WAV soubor.');
+      const wavHeader = new DataView(audioBytes);
+      const signature = String.fromCharCode(...new Uint8Array(audioBytes, 0, 4));
+      const waveType = String.fromCharCode(...new Uint8Array(audioBytes, 8, 4));
+      if (signature !== 'RIFF' || waveType !== 'WAVE') {
+        throw new Error('Server neposlal platný WAV zvuk. Zkontrolujte nasazení hlasové služby.');
+      }
+      const audioBlob = new Blob([audioBytes], { type: 'audio/wav' });
       const audioUrl = URL.createObjectURL(audioBlob);
       audioUrlRef.current = audioUrl;
       const audio = new Audio();
@@ -96,8 +103,27 @@ export default function App() {
       const reason = error?.name === 'AbortError'
         ? 'Požadavek na hlas překročil 20 sekund.'
         : (error?.message || 'Neznámá chyba hlasového výstupu.');
-      setStatus(`Klára nemluví: ${reason}`);
-      console.error('Jarvis speech output failed:', error);
+      console.error('Jarvis Gemini speech output failed:', error);
+      // Fallback to the computer's installed Czech speech voice if Gemini TTS is unavailable.
+      const synth = window.speechSynthesis;
+      if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
+        const voices = synth.getVoices();
+        const czechVoice = voices.find(voice => /^cs(-|_)/i.test(voice.lang));
+        if (czechVoice) {
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.voice = czechVoice;
+          utterance.lang = czechVoice.lang || 'cs-CZ';
+          utterance.rate = 0.96;
+          utterance.pitch = 1.04;
+          utterance.onstart = () => { setSpeaking(true); setStatus('Klára mluví – záložní český hlas počítače'); };
+          utterance.onend = () => { setSpeaking(false); setStatus('Klára domluvila – připravena'); };
+          utterance.onerror = () => { setSpeaking(false); setStatus(`Klára nemluví: Gemini TTS selhalo a záložní hlas se nepodařilo spustit. ${reason}`); };
+          synth.cancel();
+          synth.speak(utterance);
+          return;
+        }
+      }
+      setStatus(`Klára nemluví: Gemini TTS selhalo a počítač nenabízí český hlas. ${reason}`);
     }
   }
 
