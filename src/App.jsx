@@ -15,6 +15,17 @@ function normalizeAssistantText(value) {
 
 export default function App() {
   const [messages, setMessages] = useState([welcome]);
+  // User-approved memory is stored locally in this browser, never in the public repository.
+  const [memory, setMemory] = useState(() => {
+    const defaults = ['Jméno uživatele je Jiří.'];
+    try {
+      const saved = JSON.parse(window.localStorage.getItem('jarvis.memory.v1') || '[]');
+      const stored = Array.isArray(saved) ? saved.filter(item => typeof item === 'string') : [];
+      return [...new Set([...defaults, ...stored])].slice(-20);
+    } catch {
+      return defaults;
+    }
+  });
   const [draft, setDraft] = useState('');
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -76,6 +87,26 @@ export default function App() {
     const text = value.trim();
     if (!text || loading) return;
     const nextMessages = [...messages, { role: 'user', text }];
+    let nextMemory = memory;
+    // Save only explicit "remember this" requests; never store credentials or recovery secrets.
+    const asksToRemember = /zapamatuj|pamatuj si|ulož si/i.test(text);
+    const looksSensitive = /(heslo|password|api[ _-]?key|obnovovací fráze|seed phrase|soukromý klíč|private key)/i.test(text);
+    if (asksToRemember && !looksSensitive) {
+      // Convert common identity statements into clear, reusable memory facts.
+      const nameMatch = text.match(/(?:jmenuji se|mé jméno je|moje jméno je)\s+([\p{L}][\p{L}'’-]*)/iu);
+      const languageMatch = text.match(/(?:mluv|komunikuj|odpovídej)\s+(?:se mnou\s+)?(česky|slovensky|anglicky)/iu);
+      const facts = [];
+      if (nameMatch) facts.push(`Jméno uživatele je ${nameMatch[1]}.`);
+      if (languageMatch) facts.push(`Preferovaný jazyk komunikace je ${languageMatch[1]}.`);
+      if (!facts.length) facts.push(text.replace(/^.*?(?:zapamatuj(?:\s+si)?|pamatuj\s+si|ulož\s+si)[,:\s]*/iu, '').trim().slice(0, 1200));
+      nextMemory = [...memory.filter(item => !facts.includes(item)), ...facts].filter(Boolean).slice(-20);
+      try {
+        window.localStorage.setItem('jarvis.memory.v1', JSON.stringify(nextMemory));
+        setMemory(nextMemory);
+      } catch {
+        setStatus('Paměť nelze uložit v tomto prohlížeči');
+      }
+    }
     setMessages(nextMessages);
     setDraft('');
     setLoading(true);
@@ -88,7 +119,8 @@ export default function App() {
           messages: nextMessages
             .filter(m => m.role === 'user' || m.role === 'assistant')
             .slice(-20)
-            .map(({ role, text }) => ({ role, text }))
+            .map(({ role, text }) => ({ role, text })),
+          memory: nextMemory
         })
       });
       const data = await response.json().catch(() => ({}));
