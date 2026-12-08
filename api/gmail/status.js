@@ -1,0 +1,11 @@
+import { getSession } from "../../lib/gmail.js";
+
+export default async function handler(req, res) {
+  if (req.method !== "GET") return res.status(405).json({ error: "Použijte metodu GET." });
+  try {
+    const session = await getSession(req, res);
+    return res.status(200).json({ connected: Boolean(session), email: session?.email || null });
+  } catch {
+    return res.status(200).json({ connected: false, email: null, reconnect: true });
+  }
+}
