@@ -1,5 +1,5 @@
 const MODEL = "gemini-3.8-flash-tts";
-const VOICE = "Kore";
+const FALLBACK_VOICE = "Kore";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -18,6 +18,28 @@ export default async function handler(req, res) {
   }
 
   try {
+    // Ask Google's voice catalog for a Czech female-presenting voice first.
+    // If the catalog has no match, use Kore as a stable prebuilt fallback.
+    let voice = FALLBACK_VOICE;
+    try {
+      const params = new URLSearchParams({
+        language_code: "cs-CZ",
+        gender: "female",
+        type: "prebuilt",
+        page_size: "10"
+      });
+      const voiceResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/voices?${params}`, {
+        headers: { "x-goog-api-key": apiKey }
+      });
+      if (voiceResponse.ok) {
+        const voiceData = await voiceResponse.json();
+        const match = voiceData.voices?.find(item => item.id || item.name);
+        if (match) voice = match.id || match.name;
+      }
+    } catch (voiceLookupError) {
+      console.warn("Czech female voice lookup failed; using fallback voice.");
+    }
+
     // Use the current Gemini 3.8 TTS Interactions API on v1beta.
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST",
@@ -40,7 +62,7 @@ export default async function handler(req, res) {
         }],
         response_format: { type: "audio" },
         generation_config: {
-          speech_config: [{ voice: VOICE }]
+          speech_config: [{ voice }]
         }
       })
     });
