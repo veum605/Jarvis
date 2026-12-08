@@ -1,26 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
-
-const MODEL = "gemini-2.5-flash-preview-tts";
-const VOICE = "Kore";
-const SAMPLE_RATE = 24000;
-
-function pcmToWav(pcm) {
-  const header = Buffer.alloc(44);
-  header.write("RIFF", 0);
-  header.writeUInt32LE(36 + pcm.length, 4);
-  header.write("WAVE", 8);
-  header.write("fmt ", 12);
-  header.writeUInt32LE(16, 16);
-  header.writeUInt16LE(1, 20);
-  header.writeUInt16LE(1, 22);
-  header.writeUInt32LE(SAMPLE_RATE, 24);
-  header.writeUInt32LE(SAMPLE_RATE * 2, 28);
-  header.writeUInt16LE(2, 32);
-  header.writeUInt16LE(16, 34);
-  header.write("data", 36);
-  header.writeUInt32LE(pcm.length, 40);
-  return Buffer.concat([header, pcm]);
-}
+import OpenAI from "openai";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -28,9 +6,9 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Použijte metodu POST." });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
-    return res.status(503).json({ error: "Ve Vercelu chybí GEMINI_API_KEY." });
+    return res.status(503).json({ error: "Ve Vercelu chybí OPENAI_API_KEY." });
   }
 
   const text = req.body?.text;
@@ -39,50 +17,29 @@ export default async function handler(req, res) {
   }
 
   try {
-    // AI Studio API keys support Gemini 2.5 Flash TTS.
-    // Gemini 3.8 TTS requires Gemini Enterprise/Vertex authentication, not this API key.
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: MODEL,
-      contents: [{
-        role: "user",
-        parts: [{
-          text: `Přečti následující text česky přirozeným, klidným ženským hlasem. ${text.trim()}`
-        }]
-      }],
-      config: {
-        responseModalities: ["AUDIO"],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: VOICE }
-          }
-        }
-      }
+    const client = new OpenAI({ apiKey });
+    const audio = await client.audio.speech.create({
+      model: "gpt-4o-mini-tts",
+      voice: "coral",
+      input: text.trim(),
+      instructions: "Speak Czech fluently and naturally. Use a warm, clear, friendly feminine voice, like a helpful personal assistant named Klára. Keep a conversational pace. Do not add or omit words.",
+      response_format: "wav"
     });
 
-    const audioPart = response.candidates?.[0]?.content?.parts
-      ?.find(part => part.inlineData?.data)?.inlineData;
-    if (!audioPart?.data) {
-      const finishReason = response.candidates?.[0]?.finishReason || "neznámý důvod";
-      console.error("Gemini 2.5 TTS returned no audio:", finishReason);
-      return res.status(502).json({
-        error: `Gemini 2.5 TTS nevrátil zvuková data (stav: ${finishReason}).`
-      });
+    const wav = Buffer.from(await audio.arrayBuffer());
+    if (wav.length < 44 || wav.toString("ascii", 0, 4) !== "RIFF" || wav.toString("ascii", 8, 4) !== "WAVE") {
+      console.error("OpenAI TTS returned an invalid WAV response.");
+      return res.status(502).json({ error: "Hlasová služba nevrátila platný zvukový soubor." });
     }
-
-    const audio = Buffer.from(audioPart.data, "base64");
-    const isWav = audioPart.mimeType?.includes("wav") ||
-      (audio.length >= 12 && audio.toString("ascii", 0, 4) === "RIFF");
-    const wav = isWav ? audio : pcmToWav(audio);
 
     res.setHeader("Content-Type", "audio/wav");
     res.setHeader("Content-Length", String(wav.length));
     res.setHeader("Cache-Control", "no-store");
     return res.status(200).send(wav);
   } catch (error) {
-    console.error("Gemini 2.5 TTS request failed:", error?.status || error?.name || "unknown", error?.message || "");
+    console.error("OpenAI TTS request failed:", error?.status || error?.name || "unknown", error?.message || "");
     return res.status(502).json({
-      error: `Gemini 2.5 TTS selhalo: ${(error?.message || "neznámá chyba").slice(0, 350)}`
+      error: `OpenAI hlasový výstup selhal: ${(error?.message || "neznámá chyba").slice(0, 300)}`
     });
   }
 }
