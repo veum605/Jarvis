@@ -54,12 +54,12 @@ export default function App() {
     setStatus('Připravuji český ženský hlas…');
 
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 45000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch('/api/speech', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: text.slice(0, 5000) }),
+        body: JSON.stringify({ text: text.slice(0, 1800) }),
         signal: controller.signal,
         cache: 'no-store'
       });
@@ -100,7 +100,7 @@ export default function App() {
       window.clearTimeout(timeoutId);
       setSpeaking(false);
       const reason = error?.name === 'AbortError'
-        ? 'Požadavek na hlas překročil 45 sekund.'
+        ? 'Hlasová odpověď se do 8 sekund nepřipravila.'
         : (error?.message || 'Neznámá chyba hlasového výstupu.');
       console.error('Jarvis Gemini speech output failed:', error);
       // Fallback to the computer's installed Czech speech voice if Gemini TTS is unavailable.
