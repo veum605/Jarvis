@@ -77,10 +77,32 @@ export default function App() {
         setStatus('Přehrání českého hlasu se nezdařilo.');
       };
       await audio.play();
-      setStatus('AI asistent připraven');
+      setStatus('Klára mluví');
     } catch (error) {
+      // Keep spoken replies usable even when the Gemini TTS API is unavailable.
       setSpeaking(false);
-      setStatus(error.message || 'Hlasová služba není dostupná.');
+      if ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = 'cs-CZ';
+          utterance.rate = 0.96;
+          utterance.pitch = 1.08;
+          const voices = window.speechSynthesis.getVoices();
+          const czechVoice = voices.find(v => /^cs(-|_)/i.test(v.lang) && /female|zira|jana|katka|iveta|linda/i.test(v.name))
+            || voices.find(v => /^cs(-|_)/i.test(v.lang));
+          if (czechVoice) utterance.voice = czechVoice;
+          utterance.onstart = () => { setSpeaking(true); setStatus('Mluvím hlasem prohlížeče'); };
+          utterance.onend = () => { setSpeaking(false); setStatus('AI asistent připraven'); };
+          utterance.onerror = () => { setSpeaking(false); setStatus('Hlas není dostupný ani v prohlížeči'); };
+          window.speechSynthesis.speak(utterance);
+          setStatus('Gemini TTS není dostupné – používám hlas prohlížeče');
+        } catch {
+          setStatus(error.message || 'Gemini TTS i hlas prohlížeče selhaly.');
+        }
+      } else {
+        setStatus(error.message || 'Gemini TTS selhalo a prohlížeč nemá hlasový výstup.');
+      }
     }
   }
 
