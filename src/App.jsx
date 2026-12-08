@@ -95,7 +95,8 @@ export default function App() {
             /(vlasta|zuzana|jana|katka|iveta|linda|tereza|female|žensk)/i.test(v.name)
           );
           if (!femaleCzechVoice) {
-            setStatus('Gemini TTS selhalo a prohlížeč nenabízí rozpoznaný český ženský hlas.');
+            const reason = error?.message ? ` Důvod: ${error.message.slice(0, 180)}` : '';
+            setStatus(`Klára nemůže mluvit: Gemini TTS selhalo a není dostupný český ženský hlas.${reason}`);
             return;
           }
           utterance.voice = femaleCzechVoice;
