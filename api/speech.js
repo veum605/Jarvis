@@ -1,8 +1,30 @@
 import { GoogleGenAI } from "@google/genai";
 
-// Klára uses a prebuilt Gemini voice with a consistent Czech delivery style.
+// Gemini Developer API (AI Studio API keys) supports the 2.5 Flash TTS model.
+// Gemini 3.8 Flash TTS requires the separate Gemini Enterprise/Vertex AI
+// authentication flow and cannot be called with a plain API key.
 const KLARA_VOICE = process.env.KLARA_VOICE || "Zephyr";
-const DEFAULT_MODEL = "gemini-3.8-flash-tts";
+const DEFAULT_MODEL = "gemini-2.5-flash-preview-tts";
+const SAMPLE_RATE = 24000;
+
+function pcmToWav(pcm) {
+  const header = Buffer.alloc(44);
+  const dataLength = pcm.length;
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + dataLength, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // mono
+  header.writeUInt32LE(SAMPLE_RATE, 24);
+  header.writeUInt32LE(SAMPLE_RATE * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(dataLength, 40);
+  return Buffer.concat([header, pcm]);
+}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -13,7 +35,7 @@ export default async function handler(req, res) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return res.status(503).json({
-      error: "Hlas Kláry zatím není nakonfigurován. Ve Vercelu nastavte GEMINI_API_KEY."
+      error: "Chybí GEMINI_API_KEY ve Vercelu."
     });
   }
 
@@ -23,21 +45,13 @@ export default async function handler(req, res) {
   }
 
   try {
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: { apiVersion: "v1beta" }
-    });
-
-    // Gemini 3.8 Flash TTS supports GenerateContent, not the Interactions API.
+    const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({
       model: process.env.GEMINI_TTS_MODEL || DEFAULT_MODEL,
       contents: [{
         role: "user",
         parts: [{
-          text: text.trim(),
-          speechMetadata: {
-            style: "Warm, calm, friendly Czech female assistant voice. Natural conversational pace, clear Czech pronunciation, gentle intonation, confident and reassuring. Speak consistently in the same voice."
-          }
+          text: `Přečti přesně následující text přirozeným, klidným a přátelským českým ženským hlasem. Neměň jeho obsah: ${text.trim()}`
         }]
       }],
       config: {
@@ -51,25 +65,28 @@ export default async function handler(req, res) {
       }
     });
 
-    const audioData = response.candidates?.[0]?.content?.parts
-      ?.find((part) => part.inlineData?.data)?.inlineData?.data;
-
-    if (!audioData) {
+    const audioPart = response.candidates?.[0]?.content?.parts
+      ?.find((part) => part.inlineData?.data)?.inlineData;
+    if (!audioPart?.data) {
       console.error("Gemini TTS returned no audio part.");
       return res.status(502).json({
-        error: "Gemini nevrátil zvuková data. Zkontrolujte model a oprávnění API klíče."
+        error: "Gemini nevrátil zvuková data. Zkontrolujte přístup ke Gemini TTS modelu."
       });
     }
 
-    const audio = Buffer.from(audioData, "base64");
+    const audio = Buffer.from(audioPart.data, "base64");
+    const isWav = audioPart.mimeType?.includes("wav") ||
+      (audio.length >= 12 && audio.toString("ascii", 0, 4) === "RIFF");
+    const wav = isWav ? audio : pcmToWav(audio);
+
     res.setHeader("Content-Type", "audio/wav");
-    res.setHeader("Content-Length", String(audio.length));
+    res.setHeader("Content-Length", String(wav.length));
     res.setHeader("Cache-Control", "no-store");
-    return res.status(200).send(audio);
+    return res.status(200).send(wav);
   } catch (error) {
-    console.error("Gemini TTS request failed:", error?.status || error?.name || "unknown");
+    console.error("Gemini TTS request failed:", error?.status || error?.name || "unknown", error?.message || "");
     return res.status(502).json({
-      error: "Gemini TTS selhalo. Zkontrolujte oprávnění klíče, dostupnost modelu a kvótu."
+      error: "Gemini TTS požadavek selhal. Zkontrolujte, zda GEMINI_API_KEY patří ke Google AI Studio a zda má účet přístup k modelu."
     });
   }
 }
