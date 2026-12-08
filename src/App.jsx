@@ -33,6 +33,7 @@ export default function App() {
   const [status, setStatus] = useState('Rozhraní připraveno');
   const [aiReady, setAiReady] = useState(null);
   const [gmailStatus, setGmailStatus] = useState({ connected: false, email: null });
+  const [gmailConfiguration, setGmailConfiguration] = useState({ clientIdConfigured: null, clientSecretConfigured: null });
   const [gmailMessages, setGmailMessages] = useState([]);
   const [gmailLoading, setGmailLoading] = useState(false);
   const [gmailError, setGmailError] = useState('');
@@ -51,8 +52,14 @@ export default function App() {
   useEffect(() => {
     fetch('/api/gmail/status', { cache: 'no-store' })
       .then(response => response.json())
-      .then(data => setGmailStatus({ connected: Boolean(data.connected), email: data.email || null }))
-      .catch(() => setGmailStatus({ connected: false, email: null }));
+      .then(data => {
+        setGmailStatus({ connected: Boolean(data.connected), email: data.email || null });
+        setGmailConfiguration(data.configuration || { clientIdConfigured: false, clientSecretConfigured: false });
+      })
+      .catch(() => {
+        setGmailStatus({ connected: false, email: null });
+        setGmailConfiguration({ clientIdConfigured: false, clientSecretConfigured: false });
+      });
   }, []);
 
   useEffect(() => () => {
@@ -326,6 +333,9 @@ export default function App() {
               <div><div className="card-title">GMAIL · POUZE ČTENÍ</div><div className="gmail-account">{gmailStatus.connected ? gmailStatus.email : 'Účet není připojen'}</div></div>
               <span className={gmailStatus.connected ? 'gmail-indicator connected' : 'gmail-indicator'}>{gmailStatus.connected ? 'PŘIPOJENO' : 'ODPOJENO'}</span>
             </div>
+            {gmailConfiguration.clientIdConfigured === false || gmailConfiguration.clientSecretConfigured === false ? (
+              <p className="gmail-error">Nastavení Vercelu: GOOGLE_CLIENT_ID {gmailConfiguration.clientIdConfigured ? 'OK' : 'CHYBÍ'} · GOOGLE_CLIENT_SECRET {gmailConfiguration.clientSecretConfigured ? 'OK' : 'CHYBÍ'}. Doplňte chybějící proměnné pro prostředí Preview a znovu nasaďte aplikaci.</p>
+            ) : null}
             {!gmailStatus.connected ? (
               <button className="gmail-button" onClick={connectGmail}>Připojit ge.web3.global@gmail.com</button>
             ) : (
