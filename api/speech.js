@@ -43,7 +43,10 @@ export default async function handler(req, res) {
       config: {
         responseModalities: ["AUDIO"],
         speechConfig: {
-          voiceConfig: { voice: KLARA_VOICE }
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: KLARA_VOICE }
+          },
+          languageCode: "cs-CZ"
         }
       }
     });
