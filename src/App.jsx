@@ -51,10 +51,10 @@ export default function App() {
     if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
     window.speechSynthesis?.cancel();
     setSpeaking(false);
-    setStatus('Připravuji český ženský hlas…');
+    setStatus('Připravuji hlas Kláry…');
 
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 12000);
     try {
       const response = await fetch('/api/speech', {
         method: 'POST',
@@ -100,9 +100,9 @@ export default function App() {
       window.clearTimeout(timeoutId);
       setSpeaking(false);
       const reason = error?.name === 'AbortError'
-        ? 'Hlasová odpověď se do 8 sekund nepřipravila.'
+        ? 'Hlasová odpověď se do 12 sekund nepřipravila.'
         : (error?.message || 'Neznámá chyba hlasového výstupu.');
-      console.error('Jarvis Gemini speech output failed:', error);
+      console.error('Jarvis speech output failed:', error);
       // Fallback to the computer's installed Czech speech voice if Gemini TTS is unavailable.
       const synth = window.speechSynthesis;
       if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
@@ -116,13 +116,13 @@ export default function App() {
           utterance.pitch = 1.04;
           utterance.onstart = () => { setSpeaking(true); setStatus('Klára mluví – záložní český hlas počítače'); };
           utterance.onend = () => { setSpeaking(false); setStatus('Klára domluvila – připravena'); };
-          utterance.onerror = () => { setSpeaking(false); setStatus(`Klára nemluví: Gemini TTS selhalo a záložní hlas se nepodařilo spustit. ${reason}`); };
+          utterance.onerror = () => { setSpeaking(false); setStatus(`Klára nemluví: hlasová služba selhala a záložní hlas se nepodařilo spustit. ${reason}`); };
           synth.cancel();
           synth.speak(utterance);
           return;
         }
       }
-      setStatus(`Klára nemluví: Gemini TTS selhalo a počítač nenabízí rozpoznaný český ženský hlas. ${reason}`);
+      setStatus(`Klára nemluví: hlasová služba selhala a počítač nenabízí rozpoznaný český ženský hlas. ${reason}`);
     }
   }
 
@@ -250,7 +250,7 @@ export default function App() {
             <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendMessage()} placeholder="Napište zprávu Jarvisovi…" aria-label="Zpráva pro Jarvise" disabled={loading}/>
             <button className="send-button" onClick={() => sendMessage()} aria-label="Odeslat" disabled={loading}><Send size={18}/></button>
           </div>
-          <div className="composer-note">Mikrofon vyžaduje povolení v prohlížeči. Hlasový výstup zajišťuje Klára přes Gemini TTS.</div>
+          <div className="composer-note">Mikrofon vyžaduje povolení v prohlížeči. Hlasový výstup zajišťuje Klára.</div>
         </section>
       </section>
       <footer><span><span className="pulse-dot"/> {status}</span><span>Jarvis · VERZE 0.2</span></footer>
