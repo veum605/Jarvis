@@ -22,3 +22,13 @@ button,input{font:inherit}.shell{max-width:1440px;min-height:100vh;margin:auto;p
 .gmail-message strong{font-size:11px;color:#e3f2ff}
 .gmail-message span,.gmail-message small{font-size:9px;color:#8aa5bb;overflow-wrap:anywhere}
 .gmail-message p{font-size:10px;line-height:1.5;color:#b8cbd9;margin:0}
+
+.gmail-open-button{align-self:flex-start;border:1px solid #315d7a;border-radius:8px;background:#102b40;color:#a8e4ff;padding:7px 9px;font-size:9px;cursor:pointer;margin-top:3px}
+.gmail-open-button:hover{background:#16415e}
+.gmail-detail-status{font-size:10px;color:#a8dff5}
+.gmail-full-message{margin-top:15px;padding:13px;border:1px solid #2b6684;border-radius:11px;background:#071522}
+.gmail-full-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:10px}
+.gmail-full-heading strong{font-size:12px;color:#e3f2ff;overflow-wrap:anywhere}
+.gmail-full-message>span{display:block;font-size:9px;color:#8aa5bb;margin:5px 0;overflow-wrap:anywhere}
+.gmail-full-body{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;margin:13px 0;padding:11px;border-radius:8px;background:#0b1c2b;color:#c9d9e7;font-size:11px;line-height:1.7}
+.gmail-full-message .gmail-button{margin-top:2px}
