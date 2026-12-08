@@ -49,68 +49,55 @@ export default function App() {
     if (!voiceEnabled) return;
     audioRef.current?.pause();
     if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
     setStatus('Připravuji český ženský hlas…');
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 20000);
     try {
       const response = await fetch('/api/speech', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: text.slice(0, 5000) })
+        body: JSON.stringify({ text: text.slice(0, 5000) }),
+        signal: controller.signal,
+        cache: 'no-store'
       });
+      window.clearTimeout(timeoutId);
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(data.error || 'Český hlas se nepodařilo připravit.');
+        throw new Error(data.error || `Hlasová služba vrátila chybu HTTP ${response.status}.`);
       }
 
-      const audioUrl = URL.createObjectURL(await response.blob());
+      const audioBlob = await response.blob();
+      if (!audioBlob.size) throw new Error('Hlasová služba vrátila prázdný zvukový soubor.');
+      const audioUrl = URL.createObjectURL(audioBlob);
       audioUrlRef.current = audioUrl;
-      const audio = new Audio(audioUrl);
+      const audio = new Audio();
       audioRef.current = audio;
-      audio.onplay = () => setSpeaking(true);
+      audio.preload = 'auto';
+      audio.src = audioUrl;
+      audio.onplay = () => { setSpeaking(true); setStatus('Klára mluví'); };
       audio.onended = () => {
         setSpeaking(false);
         URL.revokeObjectURL(audioUrl);
         if (audioUrlRef.current === audioUrl) audioUrlRef.current = null;
+        setStatus('Klára domluvila – připravena');
       };
       audio.onerror = () => {
         setSpeaking(false);
-        setStatus('Přehrání českého hlasu se nezdařilo.');
+        setStatus('Zvuk byl vytvořen, ale prohlížeč jej nedokázal přehrát. Zkontrolujte výstup zvuku.');
       };
+      setStatus('Ženský hlas připraven – spouštím přehrávání…');
       await audio.play();
-      setStatus('Klára mluví');
     } catch (error) {
-      // Keep spoken replies usable even when the Gemini TTS API is unavailable.
+      window.clearTimeout(timeoutId);
       setSpeaking(false);
-      if ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) {
-        try {
-          window.speechSynthesis.cancel();
-          const utterance = new SpeechSynthesisUtterance(text);
-          utterance.lang = 'cs-CZ';
-          utterance.rate = 0.96;
-          utterance.pitch = 1.08;
-          const voices = window.speechSynthesis.getVoices();
-          // Never silently fall back to a masculine/default voice. Use only a known Czech feminine voice.
-          const femaleCzechVoice = voices.find(v =>
-            /^cs(-|_)/i.test(v.lang) &&
-            /(vlasta|zuzana|jana|katka|iveta|linda|tereza|female|žensk)/i.test(v.name)
-          );
-          if (!femaleCzechVoice) {
-            const reason = error?.message ? ` Důvod: ${error.message.slice(0, 180)}` : '';
-            setStatus(`Klára nemůže mluvit: Gemini TTS selhalo a není dostupný český ženský hlas.${reason}`);
-            return;
-          }
-          utterance.voice = femaleCzechVoice;
-          utterance.onstart = () => { setSpeaking(true); setStatus('Klára mluví českým ženským hlasem prohlížeče'); };
-          utterance.onend = () => { setSpeaking(false); setStatus('AI asistent připraven'); };
-          utterance.onerror = () => { setSpeaking(false); setStatus('Český ženský hlas prohlížeče není dostupný'); };
-          window.speechSynthesis.speak(utterance);
-          setStatus('Gemini TTS není dostupné – používám český ženský hlas prohlížeče');
-        } catch {
-          setStatus(error.message || 'Gemini TTS i hlas prohlížeče selhaly.');
-        }
-      } else {
-        setStatus(error.message || 'Gemini TTS selhalo a prohlížeč nemá hlasový výstup.');
-      }
+      const reason = error?.name === 'AbortError'
+        ? 'Požadavek na hlas překročil 20 sekund.'
+        : (error?.message || 'Neznámá chyba hlasového výstupu.');
+      setStatus(`Klára nemluví: ${reason}`);
+      console.error('Jarvis speech output failed:', error);
     }
   }
 
