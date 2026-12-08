@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     const client = new OpenAI({ apiKey });
     const audio = await client.audio.speech.create({
       model: "gpt-4o-mini-tts",
-      voice: "coral",
+      voice: "shimmer",
       input: text.trim(),
       instructions: "Speak Czech fluently and naturally. Use a warm, clear, friendly feminine voice, like a helpful personal assistant named Klára. Keep a conversational pace. Do not add or omit words.",
       response_format: "mp3"
