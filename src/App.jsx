@@ -31,7 +31,7 @@ export default function App() {
   const [speaking, setSpeaking] = useState(false);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState('Rozhraní připraveno');
-  const [aiReady, setAiReady] = useState(false);
+  const [aiReady, setAiReady] = useState(null);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const recognition = useRef(null);
   const endRef = useRef(null);
@@ -186,7 +186,7 @@ export default function App() {
           <div className="system-card">
             <div className="card-title">STAV SYSTÉMU</div>
             <div className="metric"><span><Activity size={15}/> Rozhraní</span><b className="good">AKTIVNÍ</b></div>
-            <div className="metric"><span><Cpu size={15}/> AI připojení</span><b className={aiReady ? 'good' : 'pending'}>{aiReady ? 'PŘIPRAVENO' : 'VYŽADUJE NASTAVENÍ'}</b></div>
+            <div className="metric"><span><Cpu size={15}/> AI připojení</span><b className={aiReady === true ? 'good' : 'pending'}>{aiReady === true ? 'PŘIPRAVENO' : aiReady === false ? 'VYŽADUJE NASTAVENÍ' : 'NEOVĚŘENO'}</b></div>
             <div className="metric"><span><ShieldCheck size={15}/> Klíč API</span><b className="pending">MIMO KÓD</b></div>
             <div className="metric"><span><Wifi size={15}/> Síť</span><b className="good">PŘIPRAVENA</b></div>
           </div>
