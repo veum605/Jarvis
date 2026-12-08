@@ -91,12 +91,12 @@ export default function App() {
     const looksSensitive = /(heslo|password|api[ _-]?key|obnovovací fráze|seed phrase|soukromý klíč|private key)/i.test(text);
     if (asksToRemember && !looksSensitive) {
       // Convert common identity statements into clear, reusable memory facts.
-      const nameMatch = text.match(/(?:jmenuji se|mé jméno je|moje jméno je)\\s+([\\p{L}][\\p{L}'’-]*)/iu);
-      const languageMatch = text.match(/(?:mluv|komunikuj|odpovídej)\\s+(?:se mnou\\s+)?(česky|slovensky|anglicky)/iu);
+      const nameMatch = text.match(/(?:jmenuji se|mé jméno je|moje jméno je)\s+([\p{L}][\p{L}'’-]*)/iu);
+      const languageMatch = text.match(/(?:mluv|komunikuj|odpovídej)\s+(?:se mnou\s+)?(česky|slovensky|anglicky)/iu);
       const facts = [];
       if (nameMatch) facts.push(`Jméno uživatele je ${nameMatch[1]}.`);
       if (languageMatch) facts.push(`Preferovaný jazyk komunikace je ${languageMatch[1]}.`);
-      if (!facts.length) facts.push(text.replace(/^.*?(?:zapamatuj(?:\s+si)?|pamatuj\s+si|ulož\s+si)[,:\\s]*/iu, '').trim().slice(0, 1200));
+      if (!facts.length) facts.push(text.replace(/^.*?(?:zapamatuj(?:\s+si)?|pamatuj\s+si|ulož\s+si)[,:\s]*/iu, '').trim().slice(0, 1200));
       nextMemory = [...memory.filter(item => !facts.includes(item)), ...facts].filter(Boolean).slice(-20);
       try {
         window.localStorage.setItem('jarvis.memory.v1', JSON.stringify(nextMemory));
