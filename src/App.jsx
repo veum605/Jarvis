@@ -103,10 +103,39 @@ export default function App() {
       window.clearTimeout(timeoutId);
       setSpeaking(false);
       const reason = error?.name === 'AbortError'
-        ? 'Hlasová odpověď se do 12 sekund nepřipravila.'
+        ? 'Hlasová služba se nestihla připravit.'
         : (error?.message || 'Neznámá chyba hlasového výstupu.');
       console.error('Jarvis speech output failed:', error);
-      setStatus(`Klára nemluví: ${reason}`);
+
+      // Reliable fallback: use the browser's Czech voice if the cloud TTS is slow or unavailable.
+      if ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'cs-CZ';
+        utterance.rate = 1;
+        utterance.pitch = 1.05;
+        const voices = window.speechSynthesis.getVoices();
+        const czechVoices = voices.filter(voice => voice.lang?.toLowerCase().startsWith('cs'));
+        const preferredVoice = czechVoices.find(voice => /female|žena|klára|zuzana|iva/i.test(voice.name))
+          || czechVoices[0];
+        if (preferredVoice) utterance.voice = preferredVoice;
+        utterance.onstart = () => {
+          setSpeaking(true);
+          setStatus('Klára mluví – záložní hlas prohlížeče');
+        };
+        utterance.onend = () => {
+          setSpeaking(false);
+          setStatus('Klára domluvila – připravena');
+        };
+        utterance.onerror = () => {
+          setSpeaking(false);
+          setStatus(`Cloudový hlas selhal (${reason}) a záložní hlas prohlížeče také není dostupný.`);
+        };
+        setStatus('Cloudový hlas není dostupný – spouštím záložní hlas prohlížeče…');
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(utterance);
+      } else {
+        setStatus(`Klára nemluví: ${reason} Prohlížeč nepodporuje ani záložní hlas.`);
+      }
     }
   }
 
