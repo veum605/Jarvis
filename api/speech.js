@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 
-// Klára uses Google's Zephyr prebuilt voice with a consistent Czech delivery style.
+// Klára uses a prebuilt Gemini voice with a consistent Czech delivery style.
 const KLARA_VOICE = process.env.KLARA_VOICE || "Zephyr";
 const DEFAULT_MODEL = "gemini-3.8-flash-tts";
 
@@ -28,34 +28,36 @@ export default async function handler(req, res) {
       httpOptions: { apiVersion: "v1beta" }
     });
 
-    const response = await ai.interactions.create({
+    // Gemini 3.8 Flash TTS supports GenerateContent, not the Interactions API.
+    const response = await ai.models.generateContent({
       model: process.env.GEMINI_TTS_MODEL || DEFAULT_MODEL,
-      input: [{
-        type: "user_input",
-        content: [{
-          type: "text",
+      contents: [{
+        role: "user",
+        parts: [{
           text: text.trim(),
-          annotations: [{
-            type: "speech_metadata",
+          speechMetadata: {
             style: "Warm, calm, friendly Czech female assistant voice. Natural conversational pace, clear Czech pronunciation, gentle intonation, confident and reassuring. Speak consistently in the same voice."
-          }]
+          }
         }]
       }],
-      response_format: { type: "audio" },
-      generation_config: {
-        speech_config: [{ voice: KLARA_VOICE }]
+      config: {
+        responseModalities: ["AUDIO"],
+        speechConfig: {
+          voiceConfig: { voice: KLARA_VOICE }
+        }
       }
     });
 
-    const audioData = response.output_audio?.data;
+    const audioData = response.candidates?.[0]?.content?.parts
+      ?.find((part) => part.inlineData?.data)?.inlineData?.data;
+
     if (!audioData) {
-      console.error("Gemini TTS returned no output_audio data.");
+      console.error("Gemini TTS returned no audio part.");
       return res.status(502).json({
-        error: "Hlas Kláry se nepodařilo vytvořit. Zkontrolujte model Gemini TTS a jeho dostupnost."
+        error: "Gemini nevrátil zvuková data. Zkontrolujte model a oprávnění API klíče."
       });
     }
 
-    // Gemini 3.8 unary TTS returns a complete WAV file by default.
     const audio = Buffer.from(audioData, "base64");
     res.setHeader("Content-Type", "audio/wav");
     res.setHeader("Content-Length", String(audio.length));
@@ -64,7 +66,7 @@ export default async function handler(req, res) {
   } catch (error) {
     console.error("Gemini TTS request failed:", error?.status || error?.name || "unknown");
     return res.status(502).json({
-      error: "Služba hlasu Kláry neodpověděla. Zkontrolujte GEMINI_API_KEY, dostupnost modelu a nastavení kvót."
+      error: "Gemini TTS selhalo. Zkontrolujte oprávnění klíče, dostupnost modelu a kvótu."
     });
   }
 }
