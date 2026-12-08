@@ -33,6 +33,10 @@ export default function App() {
   const [status, setStatus] = useState('Rozhraní připraveno');
   const [aiReady, setAiReady] = useState(null);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [gmailStatus, setGmailStatus] = useState({ loading: true, connected: false, email: '' });
+  const [gmailMessages, setGmailMessages] = useState([]);
+  const [gmailLoading, setGmailLoading] = useState(false);
+  const [gmailError, setGmailError] = useState('');
   const recognition = useRef(null);
   const listeningRef = useRef(false);
   const submitAfterStopRef = useRef(false);
@@ -43,6 +47,41 @@ export default function App() {
   const audioUrlRef = useRef(null);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, loading]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get('gmail');
+    if (result === 'connected') setGmailError('Gmail byl úspěšně připojen.');
+    if (result === 'denied') setGmailError('Přístup ke Gmailu nebyl schválen.');
+    if (result === 'oauth_error' || result === 'token_error') setGmailError('Připojení Gmailu se nepodařilo. Zkontrolujte OAuth nastavení.');
+    if (result) window.history.replaceState({}, '', window.location.pathname);
+    fetch('/api/gmail/status', { credentials: 'same-origin' })
+      .then(response => response.json())
+      .then(data => setGmailStatus({ loading: false, connected: !!data.connected, email: data.email || '' }))
+      .catch(() => setGmailStatus({ loading: false, connected: false, email: '' }));
+  }, []);
+
+  async function loadGmailMessages() {
+    setGmailLoading(true);
+    setGmailError('');
+    try {
+      const response = await fetch('/api/gmail/messages', { credentials: 'same-origin' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Zprávy se nepodařilo načíst.');
+      setGmailMessages(data.messages || []);
+    } catch (error) {
+      setGmailError(error.message || 'Chyba při načítání Gmailu.');
+    } finally {
+      setGmailLoading(false);
+    }
+  }
+
+  async function disconnectGmail() {
+    await fetch('/api/gmail/disconnect', { method: 'POST', credentials: 'same-origin' });
+    setGmailStatus({ loading: false, connected: false, email: '' });
+    setGmailMessages([]);
+    setGmailError('Gmail byl odpojen.');
+  }
 
   useEffect(() => () => {
     listeningRef.current = false;
@@ -287,6 +326,15 @@ export default function App() {
           <div className="voice-row">
             <div><Volume2 size={17}/><span>Hlasový výstup</span></div>
             <button className={'toggle ' + (voiceEnabled ? 'on' : '')} onClick={() => { const next = !voiceEnabled; setVoiceEnabled(next); if (!next) { audioRef.current?.pause(); setSpeaking(false); } }} aria-label="Přepnout hlas"><span/></button>
+          </div>
+          <div className="gmail-card">
+            <div className="gmail-card-heading"><div><div className="card-title">GMAIL · POUZE ČTENÍ</div><div className="gmail-status">{gmailStatus.loading ? 'Ověřuji připojení…' : gmailStatus.connected ? 'Připojeno' : 'Nepřipojeno'}</div></div><span className={'gmail-dot ' + (gmailStatus.connected ? 'connected' : '')}/></div>
+            {gmailStatus.connected && <div className="gmail-email">{gmailStatus.email}</div>}
+            {!gmailStatus.connected
+              ? <button className="gmail-action" onClick={() => { window.location.href = '/api/gmail/connect'; }} disabled={gmailStatus.loading}>Připojit Gmail</button>
+              : <div className="gmail-actions"><button className="gmail-action" onClick={loadGmailMessages} disabled={gmailLoading}>{gmailLoading ? 'Načítám…' : 'Načíst poslední zprávy'}</button><button className="gmail-disconnect" onClick={disconnectGmail}>Odpojit</button></div>}
+            {gmailError && <p className="gmail-note">{gmailError}</p>}
+            {gmailMessages.map(message => <div className="gmail-message" key={message.id}><b>{message.subject}</b><span>{message.from}</span><p>{message.snippet}</p></div>)}
           </div>
         </aside>
 
