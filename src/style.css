@@ -7,3 +7,18 @@ button,input{font:inherit}.shell{max-width:1440px;min-height:100vh;margin:auto;p
 @keyframes glow{0%,100%{filter:drop-shadow(0 0 5px #3abce766)}50%{filter:drop-shadow(0 0 18px #3abce799)}}
 @media(max-width:850px){.shell{padding:0 16px}.topbar{height:72px}.dashboard{grid-template-columns:1fr;padding:18px 0;gap:15px}.left-panel{padding:20px}.orb-wrap{height:240px}.chat-panel{min-height:560px;padding:20px}.chat-heading h1{font-size:25px}.top-status{font-size:8px}.device-label{display:none}.system-card{max-width:560px;width:100%;margin:auto}}
 @media(max-width:430px){.brand-name{font-size:14px}.brand-sub{font-size:8px}.top-status{gap:6px}.chat-panel{padding:16px}.bubble{max-width:88%}footer{font-size:8px}}
+.gmail-card{margin-top:20px;border:1px solid #24445e;border-radius:13px;padding:15px;background:#081522aa}
+.gmail-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.gmail-heading .card-title{margin:0 0 6px}
+.gmail-account{font-size:11px;color:#c5d6e5;overflow-wrap:anywhere}
+.gmail-indicator{font:9px 'DM Mono',monospace;color:#e9b86c;letter-spacing:.6px}
+.gmail-indicator.connected{color:#59d9b0}
+.gmail-button,.gmail-disconnect{border:1px solid #2b85b1;border-radius:9px;background:#104363;color:#e8f7ff;padding:9px 11px;font-size:10px;cursor:pointer}
+.gmail-button:disabled{opacity:.6;cursor:wait}
+.gmail-actions{display:flex;gap:8px;flex-wrap:wrap}
+.gmail-disconnect{background:transparent;border-color:#53677a;color:#9eb2c4}
+.gmail-error{font-size:10px;color:#ff9b9b;line-height:1.5}
+.gmail-message{border-top:1px solid #20384d;margin-top:12px;padding-top:10px;display:flex;flex-direction:column;gap:5px}
+.gmail-message strong{font-size:11px;color:#e3f2ff}
+.gmail-message span,.gmail-message small{font-size:9px;color:#8aa5bb;overflow-wrap:anywhere}
+.gmail-message p{font-size:10px;line-height:1.5;color:#b8cbd9;margin:0}

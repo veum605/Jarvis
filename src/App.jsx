@@ -32,6 +32,11 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState('Rozhraní připraveno');
   const [aiReady, setAiReady] = useState(null);
+  const [gmailStatus, setGmailStatus] = useState({ connected: false, email: null });
+  const [gmailConfiguration, setGmailConfiguration] = useState({ clientIdConfigured: null, clientSecretConfigured: null });
+  const [gmailMessages, setGmailMessages] = useState([]);
+  const [gmailLoading, setGmailLoading] = useState(false);
+  const [gmailError, setGmailError] = useState('');
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const recognition = useRef(null);
   const listeningRef = useRef(false);
@@ -43,6 +48,19 @@ export default function App() {
   const audioUrlRef = useRef(null);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, loading]);
+
+  useEffect(() => {
+    fetch('/api/gmail/status', { cache: 'no-store' })
+      .then(response => response.json())
+      .then(data => {
+        setGmailStatus({ connected: Boolean(data.connected), email: data.email || null });
+        setGmailConfiguration(data.configuration || { clientIdConfigured: false, clientSecretConfigured: false });
+      })
+      .catch(() => {
+        setGmailStatus({ connected: false, email: null });
+        setGmailConfiguration({ clientIdConfigured: false, clientSecretConfigured: false });
+      });
+  }, []);
 
   useEffect(() => () => {
     listeningRef.current = false;
@@ -167,6 +185,32 @@ export default function App() {
     }
   }
 
+  function connectGmail() {
+    window.location.href = '/api/gmail/auth';
+  }
+
+  async function loadGmailMessages() {
+    setGmailLoading(true);
+    setGmailError('');
+    try {
+      const response = await fetch('/api/gmail/messages', { cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'E-maily se nepodařilo načíst.');
+      setGmailMessages(Array.isArray(data.messages) ? data.messages : []);
+    } catch (error) {
+      setGmailError(error.message || 'Nastala chyba při načítání Gmailu.');
+    } finally {
+      setGmailLoading(false);
+    }
+  }
+
+  async function disconnectGmail() {
+    await fetch('/api/gmail/disconnect', { method: 'POST' });
+    setGmailStatus({ connected: false, email: null });
+    setGmailMessages([]);
+    setGmailError('');
+  }
+
   function startListening() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
@@ -284,6 +328,32 @@ export default function App() {
             <div className="metric"><span><ShieldCheck size={15}/> Klíč API</span><b className="good" title="API klíč je uložený v zabezpečeném prostředí hostingu, ne ve zdrojovém kódu.">BEZPEČNĚ V HOSTINGU</b></div>
             <div className="metric"><span><Wifi size={15}/> Síť</span><b className="good">PŘIPRAVENA</b></div>
           </div>
+          <section className="gmail-card">
+            <div className="gmail-heading">
+              <div><div className="card-title">GMAIL · POUZE ČTENÍ</div><div className="gmail-account">{gmailStatus.connected ? gmailStatus.email : 'Účet není připojen'}</div></div>
+              <span className={gmailStatus.connected ? 'gmail-indicator connected' : 'gmail-indicator'}>{gmailStatus.connected ? 'PŘIPOJENO' : 'ODPOJENO'}</span>
+            </div>
+            {gmailConfiguration.clientIdConfigured === false || gmailConfiguration.clientSecretConfigured === false ? (
+              <p className="gmail-error">Nastavení Vercelu: GOOGLE_CLIENT_ID {gmailConfiguration.clientIdConfigured ? 'OK' : 'CHYBÍ'} · GOOGLE_CLIENT_SECRET {gmailConfiguration.clientSecretConfigured ? 'OK' : 'CHYBÍ'}. Doplňte chybějící proměnné pro prostředí Preview a znovu nasaďte aplikaci.</p>
+            ) : null}
+            {!gmailStatus.connected ? (
+              <button className="gmail-button" onClick={connectGmail}>Připojit ge.web3.global@gmail.com</button>
+            ) : (
+              <div className="gmail-actions">
+                <button className="gmail-button" onClick={loadGmailMessages} disabled={gmailLoading}>{gmailLoading ? 'Načítám…' : 'Načíst poslední e-maily'}</button>
+                <button className="gmail-disconnect" onClick={disconnectGmail}>Odpojit</button>
+              </div>
+            )}
+            {gmailError && <p className="gmail-error">{gmailError}</p>}
+            {gmailMessages.map(message => (
+              <article className="gmail-message" key={message.id}>
+                <strong>{message.subject}</strong>
+                <span>{message.from}</span>
+                <p>{message.snippet}</p>
+                <small>{message.date}</small>
+              </article>
+            ))}
+          </section>
           <div className="voice-row">
             <div><Volume2 size={17}/><span>Hlasový výstup</span></div>
             <button className={'toggle ' + (voiceEnabled ? 'on' : '')} onClick={() => { const next = !voiceEnabled; setVoiceEnabled(next); if (!next) { audioRef.current?.pause(); setSpeaking(false); } }} aria-label="Přepnout hlas"><span/></button>
