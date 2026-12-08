@@ -71,7 +71,6 @@ export default function App() {
 
       const audioBytes = await response.arrayBuffer();
       if (audioBytes.byteLength < 44) throw new Error('Hlasová služba vrátila neúplný WAV soubor.');
-      const wavHeader = new DataView(audioBytes);
       const signature = String.fromCharCode(...new Uint8Array(audioBytes, 0, 4));
       const waveType = String.fromCharCode(...new Uint8Array(audioBytes, 8, 4));
       if (signature !== 'RIFF' || waveType !== 'WAVE') {
